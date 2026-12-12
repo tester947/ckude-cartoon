@@ -1,0 +1,193 @@
+import { PARTS, bodyScale, type Face, type Look, type Part, type Pose, noJoints } from './model.ts';
+import { drawPerson } from './person.ts';
+import { CATEGORIES, CLOTHES, FURS, HAIRS, LIBRARY, SKINS, deleteCharacter, favourites, myCharacters, randomLook, saveCharacter, search, toggleFavourite, type Character } from './characters.ts';
+import { button, chips, h, onBack, root, row, sheet } from './ui.ts';
+import { shareVideo } from './video.ts';
+
+/** Draws a character to fill a canvas, either the whole body or a close view of the head. */
+export function portrait(canvas: HTMLCanvasElement, look: Look, view: 'full' | 'head' = 'full', face: Face = 'neutral', pose: Pose = 'stand', t = 0, flip = false) {
+  const c = canvas.getContext('2d')!;
+  const { width: w, height: ht } = canvas;
+  const [, sy] = bodyScale(look);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, w, ht);
+  if (view === 'head') {
+    const s = Math.min(w / 250, ht / 250);
+    c.translate(w / 2, ht / 2 + (270 + 72 * (look.head ?? 1)) * sy * s);
+    c.scale(flip ? -s : s, s);
+  } else {
+    const s = Math.min(w / 330, ht / 580);
+    c.translate(w / 2, ht - 40 * s);
+    c.scale(flip ? -s : s, s);
+  }
+  drawPerson(c, look, { pose, face, joints: noJoints() }, t, 0);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+const picture = (look: Look, w: number, ht: number, view: 'full' | 'head' = 'full') => {
+  const c = h('canvas', { width: w, height: ht });
+  portrait(c, look, view);
+  return c;
+};
+
+/**
+ * The character gallery. With `pick`, tapping a character chooses it (used while making a video);
+ * without it, tapping opens the character to change it.
+ */
+export function gallery(pick?: (c: Character) => void, closed?: () => void) {
+  let category = 'All', words = '';
+  const grid = h('div', { className: 'grid' });
+  const filters = h('div');
+  const screen = h('div', { className: 'screen' });
+  const release = onBack(() => close());
+  const close = () => { screen.remove(); release(); closed?.(); };
+  const choose = (c: Character) => { pick!(c); close(); };
+  const customise = (c: Character) => characterEditor(c, (saved) => { if (pick && saved) choose(saved); else list(); });
+
+  function options(c: Character) {
+    const act = (fn: () => void) => () => { done(); fn(); };
+    const done = sheet(c.name,
+      button('✏️ Edit', act(() => customise(c)), 'big'),
+      button('✍️ Rename', act(() => { const name = prompt('New name', c.name)?.trim(); if (name) { saveCharacter({ ...c, name: name.slice(0, 30) }); list(); } }), 'big'),
+      button('📄 Duplicate', act(() => { saveCharacter({ ...structuredClone(c), id: `lib-${c.id}`, name: `${c.name} copy` }); list(); }), 'big'),
+      button('🖼️ Share as picture', act(() => picture(c.look, 660, 1160).toBlob((b) => { if (b) shareVideo(b, c.name).catch(() => alert('Sharing did not finish.')); }, 'image/png')), 'big'),
+      button('🗑️ Delete', act(() => { if (confirm(`Delete "${c.name}"?`)) { deleteCharacter(c.id); list(); } }), 'big danger'));
+  }
+
+  function card(c: Character) {
+    const own = !c.id.startsWith('lib-');
+    const fav = favourites().has(c.id);
+    const open = h('button', { type: 'button', className: 'face', ariaLabel: c.name, onclick: () => (pick ? choose(c) : customise(c)) },
+      picture(c.look, 150, 250), h('strong', {}, c.name), h('small', {}, c.category));
+    return h('div', { className: 'char' }, open,
+      button(fav ? '♥' : '♡', () => { toggleFavourite(c.id); list(); }, fav ? 'fav on' : 'fav', `Favourite ${c.name}`),
+      ...(own ? [button('⋯', () => options(c), 'corner', `Options for ${c.name}`)] : pick ? [button('✏️', () => customise(c), 'corner', `Customise ${c.name}`)] : []));
+  }
+
+  function list() {
+    const mine = myCharacters();
+    filters.replaceChildren(chips([['All', 'All'], ['Mine', `My characters (${mine.length})`], ['Favourites', '♥ Favourites'], ...CATEGORIES.map((c) => [c, c] as const)], category,
+      (v) => { category = v; list(); }));
+    const all = category === 'Mine' ? search(mine, words, 'All') : search([...mine, ...LIBRARY], words, category);
+    grid.replaceChildren(
+      h('div', { className: 'char' }, h('button', { type: 'button', className: 'face new', onclick: () => characterEditor(null, (saved) => { if (pick && saved) choose(saved); else list(); }) },
+        h('span', {}, '＋'), h('strong', {}, 'Create new'))),
+      ...all.map(card));
+    if (!all.length) grid.append(h('p', {}, category === 'Mine' ? 'Characters you save appear here.' : 'No character matches.'));
+  }
+
+  const find = h('input', { type: 'search', placeholder: 'Search characters', ariaLabel: 'Search characters' });
+  find.oninput = () => { words = find.value; list(); };
+  screen.append(h('header', {}, button('‹', close, 'icon', 'Back'), h('h2', { className: 'grow' }, pick ? 'Choose a character' : 'Characters')), find, filters, grid);
+  root.append(screen);
+  list();
+}
+
+const STEPS = ['Body', 'Face', 'Eyes', 'Brows', 'Nose', 'Mouth', 'Hair', 'Clothes', 'Shoes', 'Extras'] as const;
+type Step = (typeof STEPS)[number];
+const AGES: [string, Partial<Look>][] = [
+  ['Child', { height: 0.78, head: 1.18 }], ['Teen', { height: 0.9, head: 1.06 }], ['Adult', { height: 1, head: 1 }], ['Elder', { height: 0.94, head: 1, hair: '#cccccc' }],
+];
+const STYLES: [string, Partial<Look>][] = [
+  ['Boy / man', { hairStyle: 'short', outfit: 'shirt', bottom: 'pants', eyes: 'round', mouth: 'smile', earrings: 'none' }],
+  ['Girl / woman', { hairStyle: 'long', outfit: 'dress', eyes: 'lashes', mouth: 'lips', facialHair: 'none' }],
+];
+
+/** Changes a copy of a character. `done` gets the saved character, or null if nothing was saved. */
+export function characterEditor(source: Character | null, done: (saved: Character | null) => void) {
+  const creating = !source;
+  const start: Look = source ? structuredClone(source.look) : { skin: '#e0ac69', hair: '#1f1308', shirt: '#3a86ff', pants: '#1d3557', hairStyle: 'short', outfit: 'shirt' };
+  let look: Look = structuredClone(start);
+  let step: Step = 'Body';
+  let face: Face = 'neutral', pose: Pose = 'stand', view: 'full' | 'head' = 'full', flip = false;
+  const past: string[] = [], future: string[] = [];
+  const preview = h('canvas', { width: 400, height: 560, ariaLabel: 'Character preview' });
+  const tabs = h('div'), panel = h('div', { className: 'studio-panel' }), foot = h('footer');
+  const own = source && !source.id.startsWith('lib-');
+  const name = h('input', { value: own ? source.name : source ? `My ${source.name}` : `Character ${myCharacters().length + 1}`, maxLength: 30, ariaLabel: 'Character name' });
+
+  const screen = h('div', { className: 'screen studio' });
+  let frame = 0;
+  const animate = (ms: number) => { portrait(preview, look, view, face, pose, ms / 1000, flip); frame = requestAnimationFrame(animate); };
+  const close = (saved: Character | null) => { cancelAnimationFrame(frame); screen.remove(); release(); done(saved); };
+  const leave = () => { if (!past.length || confirm('Leave without saving your changes?')) close(null); };
+  const release = onBack(leave);
+
+  const change = (next: Partial<Look>) => { past.push(JSON.stringify(look)); future.length = 0; look = { ...look, ...next }; render(); };
+  const travel = (from: string[], to: string[]) => { const v = from.pop(); if (!v) return; to.push(JSON.stringify(look)); look = JSON.parse(v); render(); };
+
+  const label = (v: string) => v.replace(/^./, (c) => c.toUpperCase()).replace('Tshirt', 'T-shirt').replace('Hero', 'Superhero').replace('Coat', 'Doctor coat');
+  function parts(title: string, key: Part, view: 'head' | 'full' = 'head') {
+    const strip = h('div', { className: 'strip' }, ...PARTS[key].map((v) => {
+      const next = { ...look, [key]: v } as Look;
+      return h('button', { type: 'button', className: (look[key] ?? PARTS[key][0]) === v ? 'thumb on' : 'thumb', onclick: () => change({ [key]: v }) },
+        picture(next, 76, view === 'head' ? 76 : 116, view), label(v));
+    }));
+    return [h('h3', {}, title), strip];
+  }
+  function colours(title: string, key: 'skin' | 'hair' | 'shirt' | 'pants' | 'iris' | 'shoeColor', list: string[]) {
+    const own = h('input', { type: 'color', value: look[key] ?? list[0], ariaLabel: `Any ${title.toLowerCase()}` });
+    own.onchange = () => change({ [key]: own.value });
+    return [h('h3', {}, title), h('div', { className: 'strip swatches' }, ...list.map((v) =>
+      h('button', { type: 'button', ariaLabel: `${title} ${v}`, className: look[key] === v ? 'swatch on' : 'swatch', style: `background:${v}`, onclick: () => change({ [key]: v }) })), own)];
+  }
+  function slider(title: string, key: 'height' | 'build' | 'head', lo: number, hi: number) {
+    const r = h('input', { type: 'range', min: String(lo), max: String(hi), step: '0.02', value: String(look[key] ?? 1) });
+    r.onchange = () => change({ [key]: Number(r.value) });
+    return h('label', {}, title, r);
+  }
+  const animal = () => (look.species ?? 'human') !== 'human';
+  const pages: Record<Step, () => HTMLElement[]> = {
+    Body: () => [...parts('Kind', 'species'),
+      h('h3', {}, 'Age'), row(...AGES.map(([n, v]) => button(n, () => change(v)))),
+      h('h3', {}, 'Start from a style'), row(...STYLES.map(([n, v]) => button(n, () => change(v)))),
+      ...colours(animal() ? 'Fur colour' : 'Skin colour', 'skin', animal() ? FURS : SKINS),
+      slider('Height', 'height', 0.7, 1.15), slider('Body width', 'build', 0.8, 1.3), slider('Head size', 'head', 0.85, 1.25)],
+    Face: () => parts('Face shape', 'face'),
+    Eyes: () => [...parts('Eye style', 'eyes'), ...colours('Eye colour', 'iris', ['#4a2c14', '#111111', '#3a86ff', '#38b000', '#8d99ae'])],
+    Brows: () => parts('Eyebrows', 'brows'),
+    Nose: () => (animal() ? [h('p', {}, 'Animals have their own nose. Choose “human” under Body to pick one.')] : parts('Nose', 'nose')),
+    Mouth: () => parts('Mouth', 'mouth'),
+    Hair: () => [...(animal() ? [h('p', {}, 'Animals have fur instead of a hairstyle.')] : parts('Hairstyle', 'hairStyle')), ...colours('Hair colour', 'hair', HAIRS), ...parts('Moustache and beard', 'facialHair')],
+    Clothes: () => [...parts('Outfit', 'outfit', 'full'), ...colours('Top colour', 'shirt', CLOTHES), ...parts('Bottom', 'bottom', 'full'), ...colours('Bottom colour', 'pants', CLOTHES)],
+    Shoes: () => [...parts('Shoes', 'shoes', 'full'), ...colours('Shoe colour', 'shoeColor', CLOTHES)],
+    Extras: () => [...parts('Glasses', 'glasses'), ...parts('Hats', 'hat'), ...parts('Earrings', 'earrings')],
+  };
+
+  let shown: Step | undefined;
+  function render() {
+    tabs.replaceChildren(chips(STEPS.map((s) => [s, s] as const), step, (v) => { step = v; view = v === 'Body' || v === 'Clothes' || v === 'Shoes' ? 'full' : 'head'; render(); }));
+    const top = shown === step ? panel.scrollTop : 0;
+    shown = step;
+    panel.replaceChildren(...pages[step]());
+    panel.scrollTop = top;
+    const next = STEPS[STEPS.indexOf(step) + 1];
+    foot.replaceChildren(
+      button('🎲 Random', () => change(randomLook(look))),
+      button('Reset', () => { if (JSON.stringify(look) !== JSON.stringify(start)) { past.push(JSON.stringify(look)); look = structuredClone(start); render(); } }),
+      ...(creating && next ? [button(`Next: ${next} ›`, () => { step = next; view = next === 'Clothes' || next === 'Shoes' ? 'full' : 'head'; render(); }, 'grow')] : []));
+  }
+
+  function save() {
+    const c: Character = { id: own ? source.id : `lib-new`, name: name.value.trim() || 'My character', category: own ? source.category : source?.category ?? 'Mine', look };
+    if (!saveCharacter(c)) return alert('Could not save. Check the free space on your phone.');
+    close(myCharacters()[0]);
+  }
+
+  const tryOn = h('select', { ariaLabel: 'Try an expression or action' },
+    ...['neutral', 'happy', 'sad', 'angry', 'surprised', 'laughing', 'talk', 'wave', 'walk', 'cheer'].map((v) => h('option', { value: v }, label(v))));
+  tryOn.onchange = () => {
+    const v = tryOn.value;
+    if (v === 'talk' || v === 'wave' || v === 'walk' || v === 'cheer') { pose = v; face = 'neutral'; } else { pose = 'stand'; face = v as Face; }
+  };
+  screen.append(
+    h('header', {}, button('‹', leave, 'icon', 'Back'), name,
+      button('↶', () => travel(past, future), 'icon', 'Undo'), button('↷', () => travel(future, past), 'icon', 'Redo'),
+      button('Save', save, 'primary')),
+    h('div', { className: 'preview' }, preview, h('div', { className: 'viewtools' },
+      button('🔍', () => { view = view === 'full' ? 'head' : 'full'; }, 'icon', 'Zoom'),
+      button('⇋', () => { flip = !flip; }, 'icon', 'Turn around'), tryOn)),
+    h('div', { className: 'studio-choices' }, tabs, panel, foot));
+  root.append(screen);
+  render();
+  frame = requestAnimationFrame(animate);
+}

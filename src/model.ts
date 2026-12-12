@@ -16,11 +16,34 @@ export const TRANSITION_SECONDS = 0.6;
 export interface Joints { armL: number; armR: number; elbowL: number; elbowR: number; legL: number; legR: number; kneeL: number; kneeR: number; head: number; lean: number }
 export const noJoints = (): Joints => ({ armL: 0, armR: 0, elbowL: 0, elbowR: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, head: 0, lean: 0 });
 
-export interface Look {
+/** The choices for each part of a character. The order here is the order shown in the studio. */
+export const PARTS = {
+  species: ['human', 'cat', 'dog', 'bear', 'rabbit'],
+  face: ['round', 'oval', 'square', 'heart', 'long'],
+  eyes: ['round', 'oval', 'big', 'small', 'lashes'],
+  brows: ['normal', 'thick', 'thin', 'curved', 'straight'],
+  nose: ['small', 'round', 'pointed', 'button', 'wide'],
+  mouth: ['smile', 'simple', 'lips', 'teeth', 'tiny'],
+  hairStyle: ['short', 'side', 'spiky', 'curly', 'long', 'ponytail', 'pigtails', 'bun', 'afro', 'bald'],
+  facialHair: ['none', 'mustache', 'beard'],
+  outfit: ['shirt', 'tshirt', 'hoodie', 'dress', 'kurta', 'suit', 'coat', 'uniform', 'hero'],
+  bottom: ['pants', 'shorts', 'skirt'],
+  shoes: ['shoes', 'sneakers', 'boots', 'sandals'],
+  glasses: ['none', 'round', 'square', 'sun'],
+  hat: ['none', 'cap', 'hat', 'crown', 'police', 'nurse', 'bow'],
+  earrings: ['none', 'studs', 'hoops'],
+} as const;
+export type Part = keyof typeof PARTS;
+type Choice<K extends Part> = (typeof PARTS)[K][number];
+
+/** Only the first six fields existed in the first version, so everything else is optional. */
+export type Look = { [K in Exclude<Part, 'hairStyle' | 'outfit'>]?: Choice<K> } & {
   skin: string; hair: string; shirt: string; pants: string;
-  hairStyle: 'short' | 'long' | 'spiky' | 'bun' | 'bald';
-  outfit: 'shirt' | 'dress' | 'hoodie';
-}
+  hairStyle: Choice<'hairStyle'>; outfit: Choice<'outfit'>;
+  iris?: string; shoeColor?: string; height?: number; build?: number; head?: number;
+};
+/** Sideways and up-down size of a body. */
+export const bodyScale = (look?: Look): [number, number] => [(look?.build ?? 1) * (look?.height ?? 1), look?.height ?? 1];
 export interface Key {
   t: number; x: number; y: number; scale: number; rot: number; pose: Pose; flip: boolean;
   face?: Face; joints?: Joints; ease?: Ease;
