@@ -537,7 +537,7 @@ function editor(start: Project) {
       row(button('Save to My Characters', () => {
         const name = prompt('Name for this character', a.name)?.trim();
         if (!name) return;
-        try { localStorage.setItem('looks', JSON.stringify([...savedLooks().filter((l) => l.name !== name), { name, look: a.look }])); } catch { alert('Could not save the look.'); }
+        try { localStorage.setItem('looks', JSON.stringify([...savedLooks().filter((l) => l.name !== name), { name, look: { ...a.look } }])); renderPanel(); } catch { alert('Could not save the character.'); }
       }), button('Forget saved looks', () => { if (confirm('Remove all saved looks?')) localStorage.removeItem('looks'); })))];
   }
   function actPanel() {

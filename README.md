@@ -5,7 +5,7 @@
 ## Features
 - **Projects:** tall, wide or square; 24 or 30 fps; blank or sample story; rename, copy, delete, autosave, undo and redo
 - **Scenes:** add, copy, reorder and delete; cut, fade, dip and slide transitions; preview the whole film or loop one scene
-- **Characters:** 6 characters with editable colours, hair and outfit, saved looks, 15 actions, 9 expressions
+- **Characters:** 10 ready-made characters, reusable custom looks, editable skin/hair/outfit and eye/nose/mouth/eyebrow options, 15 actions and 9 expressions
 - **Posing:** drag hands, feet and head (elbows and knees follow), tilt, lean, mirror and reset; keyframes with three movement styles
 - **Stage:** drag, pinch and turn; layers with hide and lock; 14 props, 10 backgrounds and your own pictures
 - **Camera:** pan, zoom and shake; safe-area guides
