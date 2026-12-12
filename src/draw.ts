@@ -8,7 +8,7 @@ import { angles, drawPerson, fromSkeleton, skeleton } from './person.ts';
 export type Mouth = (actorId: string, t: number) => number;
 
 export const PROPS = ['tree', 'ball', 'table', 'car', 'star', 'flower', 'chair', 'house', 'book', 'cup', 'cake', 'bus', 'sign', 'cloud'];
-export const BACKGROUNDS = ['park', 'room', 'school', 'beach', 'night', 'city', 'farm', 'snow', 'space', 'plain'];
+export const BACKGROUNDS = ['park', 'garden', 'room', 'school', 'beach', 'night', 'city', 'farm', 'snow', 'space', 'plain'];
 export const GRAPHICS = ['speech', 'thought', 'caption', 'title', 'heart', 'burst', 'sweat', 'speed', 'question', 'exclaim'];
 export const hasText = (g?: string) => g === 'speech' || g === 'thought' || g === 'caption' || g === 'title';
 /** Captions and titles stay put on screen while the camera moves. */
@@ -34,6 +34,16 @@ export function drawBackground(c: C, id: string, w: number, h: number, fit: Scen
       sky('#a9def9', '#80b918'); dot(c, w * 0.83, h * 0.12, 70 * u, '#ffd60a');
       for (const x of [w * 0.12, w * 0.89]) { box(c, x - 18 * u, hz - 170 * u, 36 * u, 190 * u, '#7f5539'); dot(c, x, hz - 200 * u, 100 * u, '#38b000'); }
       poly(c, '#e9c46a', [w * 0.42, hz, w * 0.58, hz, w * 0.83, h, w * 0.17, h]); break;
+    case 'garden':
+      sky('#bde0fe', '#90be6d'); dot(c, w * 0.15, h * 0.12, 70 * u, '#ffd60a');
+      for (let x = 0; x < w; x += 70 * u) { box(c, x + 8 * u, hz - 110 * u, 44 * u, 130 * u, '#fefae0', 14); }
+      box(c, 0, hz - 70 * u, w, 16 * u, '#e9ecef');
+      for (let i = 0; i < 46; i++) {
+        const x = (i * 149) % w, y = hz + 50 * u + ((i * 83) % Math.max(1, h - hz - 90 * u));
+        line(c, '#2d6a4f', 5 * u, x, y, x, y + 24 * u);
+        dot(c, x, y, 13 * u, ['#ff006e', '#ffbe0b', '#9d4edd', '#ffffff', '#fb5607'][i % 5]); dot(c, x, y, 5 * u, '#ffd60a');
+      }
+      break;
     case 'room':
       sky('#ffe5d9', '#b08968', h * 0.7); box(c, w * 0.12, h * 0.17, 230 * u, 260 * u, '#fff', 8); box(c, w * 0.12 + 15 * u, h * 0.17 + 15 * u, 200 * u, 230 * u, '#90e0ef');
       box(c, w * 0.61, h * 0.7 - 260 * u, 220 * u, 260 * u, '#9d8189', 30); box(c, w * 0.61 - 20 * u, h * 0.7 - 120 * u, 260 * u, 120 * u, '#6d597a', 20); break;

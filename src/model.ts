@@ -2,7 +2,7 @@ export const FORMATS = { '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [720, 
 export type Format = keyof typeof FORMATS;
 export const size = (p: { format: Format }) => ({ w: FORMATS[p.format][0], h: FORMATS[p.format][1] });
 
-export const POSES = ['stand', 'talk', 'blink', 'wave', 'point', 'shrug', 'laugh', 'nod', 'turn', 'walk', 'run', 'sit', 'jump', 'cheer', 'gasp'] as const;
+export const POSES = ['stand', 'talk', 'blink', 'wave', 'point', 'shrug', 'laugh', 'nod', 'turn', 'walk', 'run', 'sit', 'jump', 'cheer', 'gasp', 'dance'] as const;
 export type Pose = (typeof POSES)[number];
 export const FACES = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'confused', 'crying', 'laughing'] as const;
 export type Face = (typeof FACES)[number];

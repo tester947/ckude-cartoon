@@ -91,6 +91,17 @@ header { display: flex; gap: 6px; padding: 6px 8px; align-items: center; }
 .overlay canvas { max-height: 55%; max-width: 100%; border-radius: 12px; }
 .overlay progress { width: 80%; accent-color: var(--accent); }
 
+/* ---------- AI helper ---------- */
+.ai { display: flex; flex-direction: column; gap: 10px; }
+.ai textarea { font: inherit; color: inherit; width: 100%; flex: none; resize: vertical; background: var(--soft); border: 0; border-radius: 12px; padding: 10px; }
+.ai .examples { display: flex; gap: 6px; overflow-x: auto; flex: none; }
+.ai .example { flex: none; max-width: 220px; font-size: 12px; text-align: left; }
+.ai label { justify-content: flex-start; }
+.ai ol { margin: 0 0 8px; padding-left: 22px; }
+.ai p.bad { color: #b00020; opacity: 1; margin-bottom: 8px; }
+.ai .model { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; margin-bottom: 8px; }
+.ai progress { width: 100%; accent-color: var(--accent); }
+
 /* ---------- video editor ---------- */
 .editor { height: 100%; display: flex; flex-direction: column; max-width: 600px; margin: auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .saved { font-size: 11px; opacity: .5; text-align: center; flex: 1; }
