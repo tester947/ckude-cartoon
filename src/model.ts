@@ -1,39 +1,119 @@
-export const W = 720;
-export const H = 1280;
+export const FORMATS = { '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [720, 720] } as const;
+export type Format = keyof typeof FORMATS;
+export const size = (p: { format: Format }) => ({ w: FORMATS[p.format][0], h: FORMATS[p.format][1] });
 
-export const POSES = ['stand', 'wave', 'walk', 'jump', 'sit', 'cheer'] as const;
+export const POSES = ['stand', 'talk', 'blink', 'wave', 'point', 'shrug', 'laugh', 'nod', 'turn', 'walk', 'run', 'sit', 'jump', 'cheer', 'gasp'] as const;
 export type Pose = (typeof POSES)[number];
+export const FACES = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'confused', 'crying', 'laughing'] as const;
+export type Face = (typeof FACES)[number];
+export const EASES = ['linear', 'ease', 'hold'] as const;
+export type Ease = (typeof EASES)[number];
+export const TRANSITIONS = ['cut', 'fade', 'dip', 'slide'] as const;
+export type Transition = (typeof TRANSITIONS)[number];
+export const TRANSITION_SECONDS = 0.6;
+
+/** Extra angles (radians) added on top of the pose. Positive arm and leg values swing outwards. */
+export interface Joints { armL: number; armR: number; elbowL: number; elbowR: number; legL: number; legR: number; kneeL: number; kneeR: number; head: number; lean: number }
+export const noJoints = (): Joints => ({ armL: 0, armR: 0, elbowL: 0, elbowR: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, head: 0, lean: 0 });
 
 export interface Look {
   skin: string; hair: string; shirt: string; pants: string;
   hairStyle: 'short' | 'long' | 'spiky' | 'bun' | 'bald';
   outfit: 'shirt' | 'dress' | 'hoodie';
 }
-export interface Key { t: number; x: number; y: number; scale: number; rot: number; pose: Pose; flip: boolean }
-export interface Actor { id: string; kind: 'person' | 'prop'; name: string; look?: Look; prop?: string; keys: Key[] }
-export interface Voice { id: string; actorId: string; start: number; duration: number }
-export interface Project {
-  version: 1; id: string; name: string; updated: number;
-  background: string; duration: number; actors: Actor[]; voices: Voice[];
+export interface Key {
+  t: number; x: number; y: number; scale: number; rot: number; pose: Pose; flip: boolean;
+  face?: Face; joints?: Joints; ease?: Ease;
 }
+export type FullKey = Required<Key>;
+export interface Actor {
+  id: string; kind: 'person' | 'prop' | 'graphic'; name: string;
+  look?: Look; prop?: string; graphic?: string; image?: string; text?: string; color?: string;
+  hidden?: boolean; locked?: boolean; from?: number; to?: number; keys: Key[];
+}
+export interface Clip {
+  id: string; media: string; name: string; track: 'voice' | 'music' | 'effect'; actorId: string;
+  start: number; offset: number; duration: number; gain: number; fade: number; muted: boolean; lipSync: boolean;
+}
+export interface CamKey { t: number; x: number; y: number; zoom: number }
+export interface Scene {
+  id: string; name: string; duration: number; background: string; fit: 'fill' | 'fit';
+  transition: Transition; shake: boolean; actors: Actor[]; clips: Clip[]; camera: CamKey[];
+}
+export interface Project { version: 2; id: string; name: string; updated: number; format: Format; fps: 24 | 30; scenes: Scene[] }
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export const snap = (t: number) => Math.round(t * 10) / 10;
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function newProject(name: string): Project {
-  return { version: 1, id: uid(), name, updated: Date.now(), background: 'park', duration: 10, actors: [], voices: [] };
+export function newScene(name: string, background = 'park'): Scene {
+  return { id: uid(), name, duration: 10, background, fit: 'fill', transition: 'cut', shake: false, actors: [], clips: [], camera: [] };
+}
+export function newProject(name: string, format: Format = '9:16', fps: 24 | 30 = 30): Project {
+  return { version: 2, id: uid(), name, updated: Date.now(), format, fps, scenes: [newScene('Scene 1')] };
 }
 
-/** Position, size and angle move smoothly between keys; pose and facing change at the key. */
-export function sample(actor: Actor, t: number): Key {
+/** Projects saved by the first version had one unnamed scene. Returns them in the current shape. */
+export function migrate(old: any): Project {
+  if (old.version === 2) return old;
+  const scene = newScene('Scene 1', old.background);
+  scene.duration = old.duration;
+  scene.actors = old.actors;
+  scene.clips = old.voices.map((v: any) => newClip(v.id, 'Recording', 'voice', v.start, v.duration, v.actorId));
+  return { version: 2, id: old.id, name: old.name, updated: old.updated, format: '9:16', fps: 30, scenes: [scene] };
+}
+
+export function newClip(media: string, name: string, track: Clip['track'], start: number, duration: number, actorId = ''): Clip {
+  return { id: uid(), media, name, track, actorId, start, offset: 0, duration, gain: track === 'music' ? 0.4 : 1, fade: 0, muted: false, lipSync: track === 'voice' };
+}
+
+/** A copy that can be edited without touching the original. Recordings and pictures are shared. */
+export function copyScene(scene: Scene): Scene {
+  const copy: Scene = structuredClone(scene);
+  copy.id = uid(); copy.name = `${scene.name} copy`;
+  const ids = new Map<string, string>();
+  for (const a of copy.actors) { const id = uid(); ids.set(a.id, id); a.id = id; }
+  for (const c of copy.clips) { c.id = uid(); c.actorId = ids.get(c.actorId) ?? ''; }
+  return copy;
+}
+
+export function mediaIds(p: Project): string[] {
+  return p.scenes.flatMap((s) => [
+    ...s.clips.map((c) => c.media),
+    ...s.actors.flatMap((a) => (a.image ? [a.image] : [])),
+    ...(s.background.startsWith('image:') ? [s.background.slice(6)] : []),
+  ]);
+}
+
+export const totalDuration = (p: Project) => p.scenes.reduce((sum, s) => sum + s.duration, 0);
+export const sceneStart = (p: Project, index: number) => p.scenes.slice(0, index).reduce((sum, s) => sum + s.duration, 0);
+/** Which scene plays at project time T, and how far into it. */
+export function sceneAt(p: Project, T: number): { index: number; t: number } {
+  let t = Math.max(0, T);
+  for (let index = 0; index < p.scenes.length - 1; index++) {
+    if (t < p.scenes[index].duration) return { index, t };
+    t -= p.scenes[index].duration;
+  }
+  const index = p.scenes.length - 1;
+  return { index, t: Math.min(t, p.scenes[index].duration) };
+}
+
+const full = (k: Key, t: number): FullKey => ({ ...k, t, face: k.face ?? 'neutral', joints: { ...noJoints(), ...k.joints }, ease: k.ease ?? 'linear' });
+const smooth = (f: number) => f * f * (3 - 2 * f);
+
+/** Position, size, angle and limbs move between keys; pose, face and facing change at the key. */
+export function sample(actor: Actor, t: number): FullKey {
   const keys = actor.keys;
-  if (t <= keys[0].t) return { ...keys[0], t };
+  if (t <= keys[0].t) return full(keys[0], t);
   const i = keys.findIndex((k) => k.t > t);
-  if (i < 0) return { ...keys[keys.length - 1], t };
-  const a = keys[i - 1], b = keys[i];
-  const f = (t - a.t) / (b.t - a.t);
+  if (i < 0) return full(keys[keys.length - 1], t);
+  const a = full(keys[i - 1], t), b = full(keys[i], t);
+  const raw = (t - keys[i - 1].t) / (keys[i].t - keys[i - 1].t);
+  const f = a.ease === 'hold' ? 0 : a.ease === 'ease' ? smooth(raw) : raw;
   const mix = (p: number, q: number) => p + (q - p) * f;
-  return { t, x: mix(a.x, b.x), y: mix(a.y, b.y), scale: mix(a.scale, b.scale), rot: mix(a.rot, b.rot), pose: a.pose, flip: a.flip };
+  const joints = noJoints();
+  for (const j of Object.keys(joints) as (keyof Joints)[]) joints[j] = mix(a.joints[j], b.joints[j]);
+  return { ...a, x: mix(a.x, b.x), y: mix(a.y, b.y), scale: mix(a.scale, b.scale), rot: mix(a.rot, b.rot), joints };
 }
 
 /** Adds or updates the key at time t. */
@@ -43,6 +123,33 @@ export function setKey(actor: Actor, t: number, change: Partial<Omit<Key, 't'>>)
   const i = actor.keys.findIndex((k) => Math.abs(k.t - time) < 0.05);
   if (i >= 0) actor.keys[i] = key;
   else { actor.keys.push(key); actor.keys.sort((a, b) => a.t - b.t); }
+}
+
+export function sampleCamera(scene: Scene, t: number, w: number, h: number): CamKey {
+  const keys = scene.camera;
+  if (!keys.length) return { t, x: w / 2, y: h / 2, zoom: 1 };
+  if (t <= keys[0].t) return { ...keys[0], t };
+  const i = keys.findIndex((k) => k.t > t);
+  if (i < 0) return { ...keys[keys.length - 1], t };
+  const a = keys[i - 1], b = keys[i], f = smooth((t - a.t) / (b.t - a.t));
+  return { t, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, zoom: a.zoom + (b.zoom - a.zoom) * f };
+}
+export function setCameraKey(scene: Scene, t: number, change: Partial<Omit<CamKey, 't'>>, w: number, h: number) {
+  const time = snap(t);
+  // The first move made later in a scene should start from the full view.
+  if (!scene.camera.length && time > 0) scene.camera.push({ t: 0, x: w / 2, y: h / 2, zoom: 1 });
+  const key = { ...sampleCamera(scene, time, w, h), ...change, t: time };
+  const i = scene.camera.findIndex((k) => Math.abs(k.t - time) < 0.05);
+  if (i >= 0) scene.camera[i] = key;
+  else { scene.camera.push(key); scene.camera.sort((a, b) => a.t - b.t); }
+}
+
+export const visibleAt = (a: Actor, t: number) => !a.hidden && t >= (a.from ?? 0) - 0.001 && t <= (a.to ?? Infinity) + 0.001;
+
+/** Moves an item in the drawing order. The last item is in front. */
+export function reorder<T>(list: T[], index: number, to: number) {
+  const [item] = list.splice(index, 1);
+  list.splice(clamp(to, 0, list.length), 0, item);
 }
 
 export class History {
