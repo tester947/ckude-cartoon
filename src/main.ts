@@ -65,7 +65,7 @@ async function home() {
             h('summary', {}, 'More'),
             row(button('Rename', async () => { const name = prompt('New name', p.name)?.trim(); if (name) { await saveProject({ ...p, name: name.slice(0, 40) }); home(); } }),
               button('Make a copy', async () => { await saveProject({ ...structuredClone(p), id: uid(), name: `${p.name} copy` }); home(); }),
-              button('Delete', async () => { if (confirm(`Delete "${p.name}"?`)) { await deleteProject(p); home(); } }, 'danger'))))));
+              button('Delete', async () => { if (confirm(`Delete "${p.name}"?`)) { await deleteProject(p); home(); } }, 'danger')))))));
   }
   if (!projects.length) list.append(h('p', {}, 'No cartoons yet. Tap “New cartoon” to start.'));
   root.replaceChildren(h('div', { className: 'home' },
@@ -131,7 +131,7 @@ function editor(start: Project) {
   let index = 0;
   let selected: string | undefined;
   let time = 0; // within the current scene
-  let tab: Tab = 'cast';
+  let tab: Tab = 'characters';
   let playing: (() => void) | null = null;
   let recording: (() => void) | null = null;
   let busy = false;
@@ -274,7 +274,7 @@ function editor(start: Project) {
     if (!p || (!cameraMode && !a)) { grab = null; return; }
     const { w, h: ht } = size(project);
     const cam = sampleCamera(scene(), time, w, ht);
-    const k = tab === 'camera' ? { x: cam.x, y: cam.y, scale: cam.zoom, rot: 0 } : sample(a!, time);
+    const k = cameraMode ? { x: cam.x, y: cam.y, scale: cam.zoom, rot: 0 } : sample(a!, time);
     grab = { x: k.x, y: k.y, scale: k.scale, rot: k.rot, cx: q ? (p.x + q.x) / 2 : p.x, cy: q ? (p.y + q.y) / 2 : p.y,
       dist: q ? Math.hypot(q.x - p.x, q.y - p.y) : 0, angle: q ? Math.atan2(q.y - p.y, q.x - p.x) : 0 };
   }
@@ -285,13 +285,13 @@ function editor(start: Project) {
     if (!pointers.size) {
       moved = false; handle = null;
       const a = actor();
-      if (joints && tab === 'act' && a?.kind === 'person' && !a.locked) {
+      if (joints && tab === 'animate' && a?.kind === 'person' && !a.locked) {
         const world = toWorld(project, scene(), time, at.x, at.y);
         const spots = handles(a, time);
         const near = HANDLES.map((id) => ({ id, d: Math.hypot(spots[id][0] - world[0], spots[id][1] - world[1]) })).sort((x, y) => x.d - y.d)[0];
         if (near.d < 60) handle = near.id;
       }
-      if (!handle && tab !== 'camera') selected = hit(project, scene(), time, at.x, at.y)?.id;
+      if (!handle && !cameraMode) selected = hit(project, scene(), time, at.x, at.y)?.id;
     }
     pointers.set(e.pointerId, at);
     canvas.setPointerCapture(e.pointerId);
@@ -308,7 +308,7 @@ function editor(start: Project) {
     if (!moved) { history.push(project); moved = true; }
     const { w, h: ht } = size(project);
     const grow = q && grab.dist ? Math.hypot(q.x - p.x, q.y - p.y) / grab.dist : 1;
-    if (tab === 'camera') {
+    if (cameraMode) {
       // Dragging moves the picture with the finger, so the camera goes the other way.
       const zoom = clamp(grab.scale * grow, 1, 4);
       setCameraKey(scene(), time, {
@@ -478,7 +478,7 @@ function editor(start: Project) {
     }, 'primary');
     const existing = h('div', { className: 'character-group' },
       h('strong', {}, 'Ready-made characters'),
-      h('div', { className: 'strip' }, ...PRESETS.map((p) => thumbButton(p.name, (c) => personPreview(c, p.look), () => add({ kind: 'person', name: p.name, look: { ...p.look } }))));
+      h('div', { className: 'strip' }, ...PRESETS.map((p) => thumbButton(p.name, (c) => personPreview(c, p.look), () => add({ kind: 'person', name: p.name, look: { ...p.look } })))));
     const saved = savedLooks();
     const mine = h('div', { className: 'character-group' },
       h('strong', {}, 'My saved characters'),
@@ -662,7 +662,8 @@ function editor(start: Project) {
   }
   function charactersPanel() {
     const a = actor();
-    return [castPanel()[0], ...castPanel().slice(1), fold('Appearance', stylePanel(), Boolean(a?.look),)];
+    const characterTools = castPanel();
+    return [...characterTools, fold('Appearance', stylePanel(), Boolean(a?.look))];
   }
   function sceneToolsPanel() {
     return [
@@ -682,7 +683,7 @@ function editor(start: Project) {
   const TAB_LABELS: Record<Tab, string> = { characters: 'Characters', animate: 'Animate', scene: 'Scene', audio: 'Audio' };
   let shown: Tab | undefined;
   function renderPanel() {
-    tabs.replaceChildren(...TABS.map((id) => button(TAB_LABELS[id], () => { tab = id; draw(); timeline(); renderPanel(); }, tab === id ? 'on' : '')));
+    tabs.replaceChildren(...TABS.map((id) => button(TAB_LABELS[id], () => { tab = id; if (id !== 'scene') cameraMode = false; draw(); timeline(); renderPanel(); }, tab === id ? 'on' : '')));
     const top = shown === tab ? panel.scrollTop : 0;
     shown = tab;
     panel.replaceChildren(...panels[tab]());
