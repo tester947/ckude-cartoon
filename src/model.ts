@@ -20,6 +20,12 @@ export interface Look {
   skin: string; hair: string; shirt: string; pants: string;
   hairStyle: 'short' | 'long' | 'spiky' | 'bun' | 'bald';
   outfit: 'shirt' | 'dress' | 'hoodie';
+  /** Optional face controls keep projects saved with older Look objects compatible. */
+  eyeStyle?: 'round' | 'small' | 'wide' | 'glasses';
+  eyeColor?: string;
+  browStyle?: 'soft' | 'thin' | 'thick';
+  noseStyle?: 'button' | 'small' | 'wide' | 'pointed';
+  mouthStyle?: 'natural' | 'smile' | 'wide';
 }
 export interface Key {
   t: number; x: number; y: number; scale: number; rot: number; pose: Pose; flip: boolean;

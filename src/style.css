@@ -75,10 +75,38 @@ details label { display: inline-flex; }
 .editor.preview { max-width: none; }
 .editor.preview header, .editor.preview .side { display: none; }
 
-@media (orientation: landscape) {
-  .editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); grid-template-rows: auto minmax(0, 1fr); max-width: none; }
-  .editor header { grid-column: 1 / -1; padding: 4px 8px; }
-  .editor .side { min-height: 0; overflow: auto; }
-  .editor .panel { flex: 1; height: auto; min-height: 90px; }
-  .editor.preview { display: flex; }
+/* The project aspect ratio, not the phone's physical orientation, selects the editor workspace. */
+.editor.format-9-16 { max-width: 760px; }
+.editor.format-9-16 .stagewrap { flex: 1 1 auto; min-height: 0; padding: 6px 10px; }
+.editor.format-9-16 .side { flex: 0 0 auto; max-height: 42%; }
+.editor.format-9-16 .panel { height: 112px; }
+.editor.format-16-9 { max-width: none; }
+.editor.format-16-9 .stagewrap { min-height: 0; }
+.editor.format-16-9 .side { min-width: 0; }
+.editor.format-1-1 { max-width: 900px; }
+.editor.format-1-1 .stagewrap { flex: 1; min-height: 0; }
+@media (min-width: 760px) {
+  .editor.format-16-9 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 38%); grid-template-rows: auto minmax(0, 1fr); }
+  .editor.format-16-9 header { grid-column: 1 / -1; }
+  .editor.format-16-9 .stagewrap { grid-column: 1; grid-row: 2; }
+  .editor.format-16-9 .side { grid-column: 2; grid-row: 2; overflow: auto; }
+  .editor.format-16-9 .panel { flex: 1; height: auto; min-height: 110px; }
 }
+@media (max-width: 759px) {
+  .editor.format-16-9 .stagewrap { flex: 1 1 auto; min-height: 0; }
+  .editor.format-16-9 .side { flex: 0 0 auto; max-height: 44%; }
+}
+.editor.preview { max-width: none; }
+.editor.preview header, .editor.preview .side { display: none; }
+
+.project-more { align-self: flex-start; position: relative; }
+.project-more summary { cursor: pointer; list-style: none; padding: 8px 10px; border-radius: 10px; background: #30304a; }
+.project-more[open] { min-width: 100%; }
+.project-more .row { padding-top: 8px; }
+.character-group { margin: 8px 0; }
+.character-group > strong { display: block; font-size: 13px; opacity: .8; margin: 4px 0 6px; }
+.tool-section { margin: 5px 0; }
+.tool-section > summary { cursor: pointer; font-weight: 650; padding: 8px 4px; }
+.editor.format-9-16 .tabs, .editor.format-16-9 .tabs, .editor.format-1-1 .tabs { justify-content: space-around; }
+.editor .tabs button { flex: 1; }
+.editor .side { min-height: 0; }

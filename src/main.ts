@@ -60,10 +60,12 @@ async function home() {
     list.append(h('div', { className: 'card' }, thumb,
       h('div', { className: 'grow' }, h('strong', {}, p.name),
         h('small', {}, `${p.format} · ${count} scene${count > 1 ? 's' : ''} · ${totalDuration(p)}s · ${new Date(p.updated).toLocaleDateString()}`),
-        row(button('Open', () => editor(p), 'primary'),
-          button('Rename', async () => { const name = prompt('New name', p.name)?.trim(); if (name) { await saveProject({ ...p, name: name.slice(0, 40) }); home(); } }),
-          button('Copy', async () => { await saveProject({ ...structuredClone(p), id: uid(), name: `${p.name} copy` }); home(); }),
-          button('Delete', async () => { if (confirm(`Delete "${p.name}"?`)) { await deleteProject(p); home(); } })))));
+        row(button('Open project', () => editor(p), 'primary grow'),
+          h('details', { className: 'project-more' },
+            h('summary', {}, 'More'),
+            row(button('Rename', async () => { const name = prompt('New name', p.name)?.trim(); if (name) { await saveProject({ ...p, name: name.slice(0, 40) }); home(); } }),
+              button('Make a copy', async () => { await saveProject({ ...structuredClone(p), id: uid(), name: `${p.name} copy` }); home(); }),
+              button('Delete', async () => { if (confirm(`Delete "${p.name}"?`)) { await deleteProject(p); home(); } }, 'danger'))))));
   }
   if (!projects.length) list.append(h('p', {}, 'No cartoons yet. Tap “New cartoon” to start.'));
   root.replaceChildren(h('div', { className: 'home' },
@@ -121,7 +123,7 @@ function sampleStory(p: Project) {
 }
 
 // ---------- Editor ----------
-const TABS = ['cast', 'props', 'text', 'style', 'act', 'camera', 'sound', 'scene', 'layers'] as const;
+const TABS = ['characters', 'animate', 'scene', 'audio'] as const;
 type Tab = (typeof TABS)[number];
 
 function editor(start: Project) {
@@ -137,6 +139,7 @@ function editor(start: Project) {
   let loop = false;
   let safe = false;
   let joints = false;
+  let cameraMode = false;
   const history = new History();
 
   const canvas = h('canvas', { id: 'stage' });
@@ -156,7 +159,7 @@ function editor(start: Project) {
     if (busy) return;
     if (playing) { if (loop) renderScene(ctx, project, scene(), time, mouths(scene())); else renderAt(ctx, project, sceneStart(project, index) + time, mouths); return; }
     renderScene(ctx, project, scene(), time, mouths(scene()));
-    drawGuides(ctx, project, scene(), time, { selected, joints: joints && tab === 'act', safe });
+    drawGuides(ctx, project, scene(), time, { selected, joints: joints && tab === 'animate', safe });
   };
   function shape() {
     const { w, h: ht } = size(project);
@@ -180,7 +183,7 @@ function editor(start: Project) {
     clock.textContent = `${time.toFixed(1)} / ${d}s`;
     const at = (v: number) => clamp((v / d) * 100, 0, 100);
     const bar = (className: string, from: number, to: number) => h('i', { className, style: `left:${at(from)}%;width:${at(to) - at(from)}%` });
-    const keys = tab === 'camera' ? s.camera : (actor()?.keys ?? []);
+    const keys = cameraMode ? s.camera : (actor()?.keys ?? []);
     const a = actor();
     marks.replaceChildren(
       ...s.clips.map((c) => bar(`clip ${c.track}`, c.start, c.start + c.duration)),
@@ -268,7 +271,7 @@ function editor(start: Project) {
   function regrab() {
     const [p, q] = [...pointers.values()];
     const a = actor();
-    if (!p || (tab !== 'camera' && !a)) { grab = null; return; }
+    if (!p || (!cameraMode && !a)) { grab = null; return; }
     const { w, h: ht } = size(project);
     const cam = sampleCamera(scene(), time, w, ht);
     const k = tab === 'camera' ? { x: cam.x, y: cam.y, scale: cam.zoom, rot: 0 } : sample(a!, time);
@@ -467,9 +470,20 @@ function editor(start: Project) {
 
   // ----- panels -----
   function castPanel() {
-    const strip = h('div', { className: 'strip' });
-    for (const p of [...PRESETS, ...savedLooks()]) strip.append(thumbButton(p.name, (c) => personPreview(c, p.look), () => add({ kind: 'person', name: p.name, look: { ...p.look } })));
-    return [strip, h('p', {}, 'Tap to add. Change colours and hair in Style.')];
+    const create = button('+ Create character', () => {
+      const name = prompt('Name your character', 'My character')?.trim();
+      if (!name) return;
+      const base = PRESETS[0].look;
+      add({ kind: 'person', name: name.slice(0, 32), look: { ...base, eyeStyle: 'round', noseStyle: 'button', mouthStyle: 'natural', browStyle: 'soft' } });
+    }, 'primary');
+    const existing = h('div', { className: 'character-group' },
+      h('strong', {}, 'Ready-made characters'),
+      h('div', { className: 'strip' }, ...PRESETS.map((p) => thumbButton(p.name, (c) => personPreview(c, p.look), () => add({ kind: 'person', name: p.name, look: { ...p.look } }))));
+    const saved = savedLooks();
+    const mine = h('div', { className: 'character-group' },
+      h('strong', {}, 'My saved characters'),
+      ...(saved.length ? [h('div', { className: 'strip' }, ...saved.map((p) => thumbButton(p.name, (c) => personPreview(c, p.look), () => add({ kind: 'person', name: p.name, look: { ...p.look } }))))] : [h('p', {}, 'Save a customized look to reuse it in any project.')]));
+    return [create, existing, mine, h('p', {}, 'Choose a character, then open Appearance to customize the face, hair and outfit.')];
   }
   function propsPanel() {
     const strip = h('div', { className: 'strip' });
@@ -512,10 +526,15 @@ function editor(start: Project) {
     const set = <K extends keyof Look>(key: K, v: Look[K]) => { actor()!.look![key] = v; };
     return [h('div', { className: 'form' },
       colour('Skin', a.look.skin, (v) => set('skin', v)), colour('Hair', a.look.hair, (v) => set('hair', v)),
+      colour('Eye colour', a.look.eyeColor ?? '#222222', (v) => set('eyeColor', v)),
       colour('Top', a.look.shirt, (v) => set('shirt', v)), colour('Bottom', a.look.pants, (v) => set('pants', v)),
+      select('Eye style', ['round', 'small', 'wide', 'glasses'] as const, a.look.eyeStyle ?? 'round', (v) => set('eyeStyle', v)),
+      select('Eyebrows', ['soft', 'thin', 'thick'] as const, a.look.browStyle ?? 'soft', (v) => set('browStyle', v)),
+      select('Nose', ['button', 'small', 'wide', 'pointed'] as const, a.look.noseStyle ?? 'button', (v) => set('noseStyle', v)),
+      select('Mouth', ['natural', 'smile', 'wide'] as const, a.look.mouthStyle ?? 'natural', (v) => set('mouthStyle', v)),
       select('Hair style', ['short', 'long', 'spiky', 'bun', 'bald'] as const, a.look.hairStyle, (v) => set('hairStyle', v)),
       select('Outfit', ['shirt', 'dress', 'hoodie'] as const, a.look.outfit, (v) => set('outfit', v)),
-      row(button('Save this look', () => {
+      row(button('Save to My Characters', () => {
         const name = prompt('Name for this character', a.name)?.trim();
         if (!name) return;
         try { localStorage.setItem('looks', JSON.stringify([...savedLooks().filter((l) => l.name !== name), { name, look: a.look }])); } catch { alert('Could not save the look.'); }
@@ -559,7 +578,8 @@ function editor(start: Project) {
       zoom, x: clamp(cam.x, w / 2 / zoom, w - w / 2 / zoom), y: clamp(cam.y, ht / 2 / zoom, ht - ht / 2 / zoom),
     }, w, ht);
     return [h('div', { className: 'form' },
-      h('p', {}, 'Drag the stage to pan and pinch to zoom. Each change is saved at the current time.'),
+      h('p', {}, 'Turn camera editing on, then drag or pinch the stage to frame this moment.'),
+      button(cameraMode ? 'Camera movement is on' : 'Move camera on stage', () => { cameraMode = !cameraMode; draw(); renderPanel(); }, cameraMode ? 'on' : ''),
       range('Zoom', 1, 4, 0.1, cam.zoom, move),
       check('Shake', s.shake, (v) => edit(() => { scene().shake = v; })),
       check('Safe-area guides', safe, (v) => { safe = v; draw(); }),
@@ -637,12 +657,32 @@ function editor(start: Project) {
     }).reverse())];
   }
 
+  function fold(title: string, content: HTMLElement[], open = false) {
+    return h('details', { className: 'tool-section', open }, h('summary', {}, title), ...content);
+  }
+  function charactersPanel() {
+    const a = actor();
+    return [castPanel()[0], ...castPanel().slice(1), fold('Appearance', stylePanel(), Boolean(a?.look),)];
+  }
+  function sceneToolsPanel() {
+    return [
+      fold('Background and scene', scenePanel(), true),
+      fold('Props and pictures', propsPanel()),
+      fold('Text and stickers', textPanel()),
+      fold('Camera and framing', cameraPanel()),
+      fold('Layers and order', layersPanel()),
+    ];
+  }
   const panels: Record<Tab, () => HTMLElement[]> = {
-    cast: castPanel, props: propsPanel, text: textPanel, style: stylePanel, act: actPanel, camera: cameraPanel, sound: soundPanel, scene: scenePanel, layers: layersPanel,
+    characters: charactersPanel,
+    animate: actPanel,
+    scene: sceneToolsPanel,
+    audio: soundPanel,
   };
+  const TAB_LABELS: Record<Tab, string> = { characters: 'Characters', animate: 'Animate', scene: 'Scene', audio: 'Audio' };
   let shown: Tab | undefined;
   function renderPanel() {
-    tabs.replaceChildren(...TABS.map((id) => button(id[0].toUpperCase() + id.slice(1), () => { tab = id; draw(); timeline(); renderPanel(); }, tab === id ? 'on' : '')));
+    tabs.replaceChildren(...TABS.map((id) => button(TAB_LABELS[id], () => { tab = id; draw(); timeline(); renderPanel(); }, tab === id ? 'on' : '')));
     const top = shown === tab ? panel.scrollTop : 0;
     shown = tab;
     panel.replaceChildren(...panels[tab]());
@@ -666,7 +706,7 @@ function editor(start: Project) {
 
   const loopButton = button('Loop', () => { stop(); loop = !loop; loopButton.classList.toggle('on', loop); }, '', 'Loop this scene');
   shape();
-  root.replaceChildren(h('div', { className: 'editor' },
+  root.replaceChildren(h('div', { className: `editor format-${project.format.replace(':', '-')}` },
     h('header', {}, button('‹ Back', leave), saved,
       button('Undo', () => { if (!recording) restore(history.undo(project)); }),
       button('Redo', () => { if (!recording) restore(history.redo(project)); }),

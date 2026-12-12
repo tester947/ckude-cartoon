@@ -7,12 +7,16 @@ type C = CanvasRenderingContext2D;
 export type Mouth = (actorId: string, t: number) => number;
 
 export const PRESETS: { name: string; look: Look }[] = [
-  { name: 'Ravi', look: { skin: '#c68642', hair: '#1f1308', shirt: '#e63946', pants: '#264653', hairStyle: 'short', outfit: 'shirt' } },
-  { name: 'Meena', look: { skin: '#d9a066', hair: '#1f1308', shirt: '#f4a261', pants: '#6d597a', hairStyle: 'long', outfit: 'dress' } },
-  { name: 'Sam', look: { skin: '#f1c27d', hair: '#a0522d', shirt: '#2a9d8f', pants: '#1d3557', hairStyle: 'spiky', outfit: 'hoodie' } },
-  { name: 'Lila', look: { skin: '#8d5524', hair: '#111111', shirt: '#ffca3a', pants: '#355070', hairStyle: 'bun', outfit: 'shirt' } },
-  { name: 'Dada', look: { skin: '#e0ac69', hair: '#cccccc', shirt: '#f8f9fa', pants: '#6c757d', hairStyle: 'bald', outfit: 'shirt' } },
-  { name: 'Zoya', look: { skin: '#ffdbac', hair: '#6a040f', shirt: '#9d4edd', pants: '#3c096c', hairStyle: 'long', outfit: 'hoodie' } },
+  { name: 'Ravi', look: { skin: '#c68642', hair: '#1f1308', shirt: '#e63946', pants: '#264653', hairStyle: 'short', outfit: 'shirt', eyeStyle: 'round', noseStyle: 'button', mouthStyle: 'natural', browStyle: 'soft' } },
+  { name: 'Meena', look: { skin: '#d9a066', hair: '#1f1308', shirt: '#f4a261', pants: '#6d597a', hairStyle: 'long', outfit: 'dress', eyeStyle: 'wide', noseStyle: 'small', mouthStyle: 'smile' } },
+  { name: 'Sam', look: { skin: '#f1c27d', hair: '#a0522d', shirt: '#2a9d8f', pants: '#1d3557', hairStyle: 'spiky', outfit: 'hoodie', eyeStyle: 'small', noseStyle: 'pointed', browStyle: 'thick' } },
+  { name: 'Lila', look: { skin: '#8d5524', hair: '#111111', shirt: '#ffca3a', pants: '#355070', hairStyle: 'bun', outfit: 'shirt', eyeStyle: 'round', noseStyle: 'wide', mouthStyle: 'smile' } },
+  { name: 'Dada', look: { skin: '#e0ac69', hair: '#cccccc', shirt: '#f8f9fa', pants: '#6c757d', hairStyle: 'bald', outfit: 'shirt', eyeStyle: 'small', noseStyle: 'wide', browStyle: 'thick' } },
+  { name: 'Zoya', look: { skin: '#ffdbac', hair: '#6a040f', shirt: '#9d4edd', pants: '#3c096c', hairStyle: 'long', outfit: 'hoodie', eyeStyle: 'wide', noseStyle: 'button', mouthStyle: 'wide' } },
+  { name: 'Arjun', look: { skin: '#ad6b45', hair: '#231709', shirt: '#457b9d', pants: '#343a40', hairStyle: 'short', outfit: 'hoodie', eyeStyle: 'glasses', eyeColor: '#38291f', noseStyle: 'small', browStyle: 'thick' } },
+  { name: 'Tara', look: { skin: '#f0c6a1', hair: '#5b2c20', shirt: '#ffafcc', pants: '#7b2cbf', hairStyle: 'bun', outfit: 'dress', eyeStyle: 'wide', noseStyle: 'button', mouthStyle: 'smile' } },
+  { name: 'Grandma', look: { skin: '#e8b98d', hair: '#b8b8b8', shirt: '#9c89b8', pants: '#495057', hairStyle: 'long', outfit: 'dress', eyeStyle: 'small', noseStyle: 'wide', browStyle: 'thin' } },
+  { name: 'Teacher', look: { skin: '#d7a078', hair: '#2b2118', shirt: '#2a9d8f', pants: '#264653', hairStyle: 'short', outfit: 'shirt', eyeStyle: 'glasses', noseStyle: 'small', mouthStyle: 'natural' } },
 ];
 export const PROPS = ['tree', 'ball', 'table', 'car', 'star', 'flower', 'chair', 'house', 'book', 'cup', 'cake', 'bus', 'sign', 'cloud'];
 export const BACKGROUNDS = ['park', 'room', 'school', 'beach', 'night', 'city', 'farm', 'snow', 'space', 'plain'];
@@ -211,40 +215,72 @@ export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 
   c.fillStyle = look.hair;
   if (look.hairStyle === 'spiky') poly(c, look.hair, [-82, -360, -90, -430, -45, -400, -25, -458, 5, -410, 45, -452, 48, -402, 92, -425, 82, -360, 0, -395]);
   else if (look.hairStyle !== 'bald') { c.beginPath(); c.arc(0, -340, 85, Math.PI * 1.05, Math.PI * 1.95); c.quadraticCurveTo(0, -385, -81, -353); c.fill(); }
-  drawFace(c, face, t, open, k.pose === 'blink');
+  drawFace(c, look, face, t, open, k.pose === 'blink');
   c.restore();
 
   draw(s.armL, look.shirt, 30, look.skin); draw(s.armR, look.shirt, 30, look.skin);
   c.restore();
 }
 
-function drawFace(c: C, face: string, t: number, open: number, blinking: boolean) {
-  // brow height at the inner and outer end, relative to the eyes
+function drawFace(c: C, look: Look, face: string, t: number, open: number, blinking: boolean) {
+  // Facial proportions remain fixed to the head anchor so every preset stays animation-ready.
   const brows: Record<string, Point> = { sad: [-32, -22], worried: [-36, -24], crying: [-34, -20], angry: [-18, -34], surprised: [-40, -40], confused: [-34, -26] };
   const [inner, outer] = brows[face] ?? [-27, -27];
+  const browWidth = look.browStyle === 'thick' ? 9 : look.browStyle === 'thin' ? 3 : 6;
   for (const s of [-1, 1]) {
     const lift = face === 'confused' && s === 1 ? -9 : 0;
-    line(c, '#2b1b10', 6, s * 16, -345 + inner + lift, s * 45, -345 + outer + lift);
+    line(c, '#2b1b10', browWidth, s * 16, -345 + inner + lift, s * 45, -345 + outer + lift);
   }
+
   const blink = blinking ? t % 0.6 > 0.42 : t % 3.2 > 3.05;
+  const eyeRx = look.eyeStyle === 'wide' ? 21 : look.eyeStyle === 'small' ? 12 : 17;
+  const eyeRy = look.eyeStyle === 'wide' ? 15 : look.eyeStyle === 'small' ? 13 : 17;
+  const pupil = look.eyeColor ?? '#222222';
   for (const s of [-1, 1]) {
-    if (face === 'laughing') { c.strokeStyle = '#222'; c.lineWidth = 6; c.beginPath(); c.arc(s * 30, -340, 13, Math.PI, Math.PI * 2); c.stroke(); }
-    else if (blink) line(c, '#222', 6, s * 30 - 13, -345, s * 30 + 13, -345);
-    else { const r = face === 'surprised' ? 21 : 17; dot(c, s * 30, -345, r, '#fff'); dot(c, s * 30 + 3, -343, face === 'surprised' ? 7 : 9, '#222'); }
+    if (face === 'laughing') {
+      c.strokeStyle = '#222'; c.lineWidth = 6; c.beginPath(); c.arc(s * 30, -340, 13, Math.PI, Math.PI * 2); c.stroke();
+    } else if (blink) line(c, '#222', 6, s * 30 - 13, -345, s * 30 + 13, -345);
+    else {
+      oval(c, s * 30, -345, eyeRx, eyeRy, '#ffffff');
+      dot(c, s * 30 + 3, -343, face === 'surprised' ? 7 : 9, pupil);
+      dot(c, s * 30 + 5, -347, 3, '#ffffff');
+    }
+    if (look.eyeStyle === 'glasses') {
+      c.strokeStyle = '#29242a'; c.lineWidth = 4;
+      c.strokeRect(s * 30 - 23, -367, 46, 43);
+    }
   }
+  if (look.eyeStyle === 'glasses') line(c, '#29242a', 4, -7, -346, 7, -346);
   if (face === 'crying') for (const s of [-1, 1]) oval(c, s * 34, -322 + ((t * 60) % 30), 7, 11, '#4cc9f0');
 
+  // Always draw a recognizable nose; its style changes without removing the feature.
+  c.save();
+  c.strokeStyle = '#604238'; c.fillStyle = '#9a6250'; c.lineWidth = 4; c.lineCap = 'round';
+  if (look.noseStyle === 'pointed') {
+    c.beginPath(); c.moveTo(0, -326); c.lineTo(-8, -310); c.quadraticCurveTo(0, -305, 9, -312); c.stroke();
+  } else if (look.noseStyle === 'wide') {
+    c.beginPath(); c.moveTo(-11, -318); c.quadraticCurveTo(0, -307, 11, -318); c.stroke();
+    dot(c, -8, -316, 2.5, '#604238'); dot(c, 8, -316, 2.5, '#604238');
+  } else if (look.noseStyle === 'small') {
+    c.beginPath(); c.moveTo(-3, -324); c.quadraticCurveTo(3, -316, 5, -314); c.stroke();
+  } else {
+    c.beginPath(); c.moveTo(0, -326); c.quadraticCurveTo(-2, -315, 7, -314); c.stroke();
+    dot(c, 7, -314, 2.5, '#604238');
+  }
+  c.restore();
+
   const lips = '#5a0e0e';
+  const mouthWidth = look.mouthStyle === 'wide' ? 34 : look.mouthStyle === 'smile' ? 30 : 25;
   c.strokeStyle = lips; c.lineWidth = 6; c.lineCap = 'round';
   if (face === 'laughing') { c.fillStyle = lips; c.beginPath(); c.arc(0, -305, 30 + open * 6, 0, Math.PI); c.fill(); return; }
-  if (open > 0.08) return oval(c, 0, -296, 25, 5 + open * 24, lips);
+  if (open > 0.08) return oval(c, 0, -296, mouthWidth, 5 + open * 24, lips);
   c.beginPath();
   if (face === 'surprised') { c.ellipse(0, -294, 14, 19, 0, 0, Math.PI * 2); c.fillStyle = lips; c.fill(); return; }
   if (face === 'sad' || face === 'crying' || face === 'angry') c.arc(0, -272, 28, 1.25 * Math.PI, 1.75 * Math.PI);
   else if (face === 'worried') { c.moveTo(-24, -292); c.quadraticCurveTo(-12, -302, 0, -292); c.quadraticCurveTo(12, -282, 24, -292); }
   else if (face === 'confused') { c.moveTo(-20, -288); c.lineTo(22, -300); }
-  else if (face === 'happy') { c.arc(0, -318, 34, 0.15 * Math.PI, 0.85 * Math.PI); }
-  else c.arc(0, -320, 30, 0.3 * Math.PI, 0.7 * Math.PI);
+  else if (face === 'happy' || look.mouthStyle === 'smile') c.arc(0, -318, 34, 0.15 * Math.PI, 0.85 * Math.PI);
+  else c.arc(0, -320, mouthWidth, 0.3 * Math.PI, 0.7 * Math.PI);
   c.stroke();
 }
 

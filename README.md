@@ -26,3 +26,12 @@ This is a test build (debug signed), not one for the Play Store.
     npm ci
     npm run dev     # open the shown address in a browser
     npm test
+
+
+## Editing workspace behavior
+- A 9:16 Short project uses a portrait preview and a compact portrait editing workspace.
+- A 16:9 project keeps a landscape preview and uses a wide editing workspace on larger screens.
+- A 1:1 project keeps a square preview.
+- The editor layout follows the saved project format rather than the phone's orientation.
+- Character controls are grouped into Characters, Animate, Scene and Audio. Advanced scene tools remain available inside collapsible sections.
+- Existing character looks remain compatible; new face options include eye style and colour, eyebrow style, nose style and mouth style.
