@@ -56,9 +56,9 @@ const base64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
   r.readAsDataURL(blob);
 });
 
-/** Android: opens the share sheet (save to Drive, Photos, WhatsApp...). Browser: downloads. */
+/** Shares a video or picture. Android: opens the share sheet (save to Drive, Photos, WhatsApp...). Browser: downloads. */
 export async function shareVideo(blob: Blob, name: string) {
-  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+  const ext = blob.type.includes('png') ? 'png' : blob.type.includes('mp4') ? 'mp4' : 'webm';
   const file = `${name.replace(/[^\p{L}\p{N}]+/gu, '-') || 'cartoon'}.${ext}`;
   if (!Capacitor.isNativePlatform()) {
     const a = document.createElement('a');

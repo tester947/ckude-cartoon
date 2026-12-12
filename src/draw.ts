@@ -1,19 +1,12 @@
 import {
-  clamp, sample, sampleCamera, sceneAt, size, visibleAt, TRANSITION_SECONDS,
-  type Actor, type FullKey, type Joints, type Look, type Project, type Scene,
+  bodyScale, sample, sampleCamera, sceneAt, size, visibleAt, TRANSITION_SECONDS,
+  type Actor, type FullKey, type Project, type Scene,
 } from './model.ts';
+import { box, dot, line, oval, poly, type C, type Point } from './shapes.ts';
+import { angles, drawPerson, fromSkeleton, skeleton } from './person.ts';
 
-type C = CanvasRenderingContext2D;
 export type Mouth = (actorId: string, t: number) => number;
 
-export const PRESETS: { name: string; look: Look }[] = [
-  { name: 'Ravi', look: { skin: '#c68642', hair: '#1f1308', shirt: '#e63946', pants: '#264653', hairStyle: 'short', outfit: 'shirt' } },
-  { name: 'Meena', look: { skin: '#d9a066', hair: '#1f1308', shirt: '#f4a261', pants: '#6d597a', hairStyle: 'long', outfit: 'dress' } },
-  { name: 'Sam', look: { skin: '#f1c27d', hair: '#a0522d', shirt: '#2a9d8f', pants: '#1d3557', hairStyle: 'spiky', outfit: 'hoodie' } },
-  { name: 'Lila', look: { skin: '#8d5524', hair: '#111111', shirt: '#ffca3a', pants: '#355070', hairStyle: 'bun', outfit: 'shirt' } },
-  { name: 'Dada', look: { skin: '#e0ac69', hair: '#cccccc', shirt: '#f8f9fa', pants: '#6c757d', hairStyle: 'bald', outfit: 'shirt' } },
-  { name: 'Zoya', look: { skin: '#ffdbac', hair: '#6a040f', shirt: '#9d4edd', pants: '#3c096c', hairStyle: 'long', outfit: 'hoodie' } },
-];
 export const PROPS = ['tree', 'ball', 'table', 'car', 'star', 'flower', 'chair', 'house', 'book', 'cup', 'cake', 'bus', 'sign', 'cloud'];
 export const BACKGROUNDS = ['park', 'room', 'school', 'beach', 'night', 'city', 'farm', 'snow', 'space', 'plain'];
 export const GRAPHICS = ['speech', 'thought', 'caption', 'title', 'heart', 'burst', 'sweat', 'speed', 'question', 'exclaim'];
@@ -23,25 +16,6 @@ export const onScreen = (a: Actor) => a.graphic === 'caption' || a.graphic === '
 
 /** Imported pictures, filled in by loadImages. */
 export const images = new Map<string, ImageBitmap>();
-
-function box(c: C, x: number, y: number, w: number, h: number, color: string, r = 0) {
-  c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
-}
-function dot(c: C, x: number, y: number, r: number, color: string) {
-  c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-}
-function oval(c: C, x: number, y: number, rx: number, ry: number, color: string) {
-  c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
-}
-function poly(c: C, color: string, pts: number[]) {
-  c.fillStyle = color; c.beginPath(); c.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
-  c.closePath(); c.fill();
-}
-function line(c: C, color: string, width: number, x1: number, y1: number, x2: number, y2: number) {
-  c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
-}
 
 export function drawBackground(c: C, id: string, w: number, h: number, fit: Scene['fit'] = 'fill') {
   if (id.startsWith('image:')) {
@@ -101,151 +75,6 @@ export function drawBackground(c: C, id: string, w: number, h: number, fit: Scen
     default:
       sky('#ffffff', '#e9ecef');
   }
-}
-
-// ---------- characters ----------
-const UPPER = 60, LOWER = 57, THIGH = 66, SHIN = 64;
-type Point = [number, number];
-export interface Limbs extends Joints { lift: number; drop: number; headY: number; turn: number }
-
-/** The angles a pose gives at time t, before any hand-made changes. */
-export function poseAngles(pose: string, t: number): Limbs {
-  const swing = Math.sin(t * 8);
-  const a: Limbs = { armL: 0.25, armR: 0.25, elbowL: 0, elbowR: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, head: 0, lean: 0, lift: 0, drop: 0, headY: Math.sin(t * 2) * 2, turn: 1 };
-  if (pose === 'talk') { a.armR = 0.7 + Math.sin(t * 3) * 0.2; a.elbowR = 0.9; a.head = Math.sin(t * 3) * 0.05; }
-  if (pose === 'wave') { a.armR = 2.3; a.elbowR = 0.3 - swing * 0.6; }
-  if (pose === 'point') a.armR = 1.6;
-  if (pose === 'shrug') { a.armL = a.armR = 0.8; a.elbowL = a.elbowR = 1.3; a.headY = 8; a.head = 0.12; }
-  if (pose === 'laugh') { a.lift = Math.abs(Math.sin(t * 10)) * 14; a.armL = a.armR = 0.6; a.elbowL = a.elbowR = -1.4; a.head = Math.sin(t * 5) * 0.1; }
-  if (pose === 'nod') a.headY = Math.abs(Math.sin(t * 5)) * 16;
-  if (pose === 'turn') a.turn = Math.cos(t * 3);
-  if (pose === 'walk') { a.armL = 0.25 + swing * 0.6; a.armR = 0.25 - swing * 0.6; a.legL = a.legR = -swing * 0.45; }
-  if (pose === 'run') { const s = Math.sin(t * 12); a.armL = 0.3 + s; a.armR = 0.3 - s; a.elbowL = a.elbowR = 1.1; a.legL = a.legR = -s * 0.75; a.lift = Math.abs(s) * 30; a.lean = 0.12; }
-  if (pose === 'sit') a.drop = 75;
-  if (pose === 'jump') { a.lift = Math.abs(Math.sin(t * 5)) * 90; a.armL = a.armR = 2.4; }
-  if (pose === 'cheer') a.armL = a.armR = 2.6 + swing * 0.2;
-  if (pose === 'gasp') { a.armL = a.armR = 0.9; a.elbowL = a.elbowR = 2.1; a.headY = -6; }
-  return a;
-}
-
-export function angles(k: { pose: string; joints: Joints }, t: number): Limbs {
-  const a = poseAngles(k.pose, t);
-  for (const j of Object.keys(k.joints) as (keyof Joints)[]) a[j] += k.joints[j];
-  return a;
-}
-
-const seg = ([x, y]: Point, angle: number, len: number): Point => [x + Math.sin(angle) * len, y + Math.cos(angle) * len];
-const turnAbout = ([x, y]: Point, [cx, cy]: Point, r: number): Point =>
-  [cx + (x - cx) * Math.cos(r) - (y - cy) * Math.sin(r), cy + (x - cx) * Math.sin(r) + (y - cy) * Math.cos(r)];
-const HIP: Point = [0, -140];
-
-/** Joint positions in the character's own space (feet at 0,0, about 430 units tall). */
-export function skeleton(a: Limbs, sitting: boolean) {
-  const limb = (from: Point, side: number, first: number, bend: number, l1: number, l2: number) => {
-    const mid = seg(from, side * first, l1);
-    return { from, mid, end: seg(mid, side * (first + bend), l2) };
-  };
-  const leg = (side: number, angle: number, knee: number) => sitting
-    ? { from: [side * 25, -140] as Point, mid: [side * 85, -110] as Point, end: [side * 90, -75] as Point }
-    : limb([side * 28, -140], side, angle, knee, THIGH, SHIN);
-  const lean = (p: Point) => turnAbout(p, HIP, a.lean);
-  const arm = (side: number, angle: number, elbow: number) => {
-    const l = limb([side * 55, -245], side, angle, elbow, UPPER, LOWER);
-    return { from: lean(l.from), mid: lean(l.mid), end: lean(l.end) };
-  };
-  return {
-    armL: arm(-1, a.armL, a.elbowL), armR: arm(1, a.armR, a.elbowR),
-    legL: leg(-1, a.legL, a.kneeL), legR: leg(1, a.legR, a.kneeR),
-    head: lean([0, -335 + a.headY]),
-  };
-}
-
-/** Two-bone reach: the joint changes that put a hand or foot on the target. */
-export function reach(part: 'armL' | 'armR' | 'legL' | 'legR', target: Point, k: FullKey, t: number): Joints {
-  const arm = part.startsWith('arm'), side = part.endsWith('L') ? -1 : 1;
-  const now = angles(k, t);
-  const goal = arm ? turnAbout(target, HIP, -now.lean) : target;
-  const from: Point = arm ? [side * 55, -245] : [side * 28, -140];
-  const l1 = arm ? UPPER : THIGH, l2 = arm ? LOWER : SHIN;
-  const dx = goal[0] - from[0], dy = goal[1] - from[1];
-  const d = clamp(Math.hypot(dx, dy), Math.abs(l1 - l2) + 1, l1 + l2 - 0.1);
-  const inner = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
-  const first = Math.atan2(dx, dy) + (arm ? -side : side) * inner;
-  const mid = seg(from, first, l1);
-  const to = seg(from, Math.atan2(dx, dy), d);
-  const second = Math.atan2(to[0] - mid[0], to[1] - mid[1]);
-  const wrap = (r: number) => Math.atan2(Math.sin(r), Math.cos(r));
-  const base = poseAngles(k.pose, t);
-  const bend = arm ? (part === 'armL' ? 'elbowL' : 'elbowR') : part === 'legL' ? 'kneeL' : 'kneeR';
-  return { ...k.joints, [part]: wrap(side * first - base[part]), [bend]: wrap(side * (second - first) - base[bend]) };
-}
-
-export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 'joints'>, t: number, open: number) {
-  const a = angles(k, t);
-  const sit = k.pose === 'sit';
-  const s = skeleton(a, sit);
-  const face = k.pose === 'laugh' ? 'laughing' : k.pose === 'gasp' ? 'surprised' : k.face;
-  if (k.pose === 'talk' && !open) open = Math.max(0, Math.sin(t * 14)) * 0.6;
-  c.save();
-  c.scale(a.turn, 1);
-  c.translate(0, -a.lift + a.drop);
-
-  const draw = (l: { from: Point; mid: Point; end: Point }, color: string, width: number, end: string) => {
-    c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(...l.from); c.lineTo(...l.mid); c.lineTo(...l.end); c.stroke();
-    dot(c, ...l.end, width * 0.65, end);
-  };
-  draw(s.legL, look.pants, 36, '#343a40'); draw(s.legR, look.pants, 36, '#343a40');
-
-  const upper = () => { c.save(); c.translate(...HIP); c.rotate(a.lean); c.translate(-HIP[0], -HIP[1]); };
-  upper();
-  if (look.outfit === 'dress') poly(c, look.shirt, [-58, -270, 58, -270, 105, -105, -105, -105]);
-  else box(c, -62, -272, 124, 145, look.shirt, 34);
-  if (look.outfit === 'hoodie') { dot(c, 0, -268, 48, look.shirt); box(c, -38, -195, 76, 40, '#0002', 14); }
-
-  // head, tilting around the neck
-  c.translate(0, -270); c.rotate(a.head); c.translate(0, 270 + a.headY);
-  if (look.hairStyle === 'long') box(c, -95, -430, 190, 210, look.hair, 80);
-  if (look.hairStyle === 'bun') dot(c, 0, -438, 36, look.hair);
-  dot(c, 0, -335, 82, look.skin);
-  c.fillStyle = look.hair;
-  if (look.hairStyle === 'spiky') poly(c, look.hair, [-82, -360, -90, -430, -45, -400, -25, -458, 5, -410, 45, -452, 48, -402, 92, -425, 82, -360, 0, -395]);
-  else if (look.hairStyle !== 'bald') { c.beginPath(); c.arc(0, -340, 85, Math.PI * 1.05, Math.PI * 1.95); c.quadraticCurveTo(0, -385, -81, -353); c.fill(); }
-  drawFace(c, face, t, open, k.pose === 'blink');
-  c.restore();
-
-  draw(s.armL, look.shirt, 30, look.skin); draw(s.armR, look.shirt, 30, look.skin);
-  c.restore();
-}
-
-function drawFace(c: C, face: string, t: number, open: number, blinking: boolean) {
-  // brow height at the inner and outer end, relative to the eyes
-  const brows: Record<string, Point> = { sad: [-32, -22], worried: [-36, -24], crying: [-34, -20], angry: [-18, -34], surprised: [-40, -40], confused: [-34, -26] };
-  const [inner, outer] = brows[face] ?? [-27, -27];
-  for (const s of [-1, 1]) {
-    const lift = face === 'confused' && s === 1 ? -9 : 0;
-    line(c, '#2b1b10', 6, s * 16, -345 + inner + lift, s * 45, -345 + outer + lift);
-  }
-  const blink = blinking ? t % 0.6 > 0.42 : t % 3.2 > 3.05;
-  for (const s of [-1, 1]) {
-    if (face === 'laughing') { c.strokeStyle = '#222'; c.lineWidth = 6; c.beginPath(); c.arc(s * 30, -340, 13, Math.PI, Math.PI * 2); c.stroke(); }
-    else if (blink) line(c, '#222', 6, s * 30 - 13, -345, s * 30 + 13, -345);
-    else { const r = face === 'surprised' ? 21 : 17; dot(c, s * 30, -345, r, '#fff'); dot(c, s * 30 + 3, -343, face === 'surprised' ? 7 : 9, '#222'); }
-  }
-  if (face === 'crying') for (const s of [-1, 1]) oval(c, s * 34, -322 + ((t * 60) % 30), 7, 11, '#4cc9f0');
-
-  const lips = '#5a0e0e';
-  c.strokeStyle = lips; c.lineWidth = 6; c.lineCap = 'round';
-  if (face === 'laughing') { c.fillStyle = lips; c.beginPath(); c.arc(0, -305, 30 + open * 6, 0, Math.PI); c.fill(); return; }
-  if (open > 0.08) return oval(c, 0, -296, 25, 5 + open * 24, lips);
-  c.beginPath();
-  if (face === 'surprised') { c.ellipse(0, -294, 14, 19, 0, 0, Math.PI * 2); c.fillStyle = lips; c.fill(); return; }
-  if (face === 'sad' || face === 'crying' || face === 'angry') c.arc(0, -272, 28, 1.25 * Math.PI, 1.75 * Math.PI);
-  else if (face === 'worried') { c.moveTo(-24, -292); c.quadraticCurveTo(-12, -302, 0, -292); c.quadraticCurveTo(12, -282, 24, -292); }
-  else if (face === 'confused') { c.moveTo(-20, -288); c.lineTo(22, -300); }
-  else if (face === 'happy') { c.arc(0, -318, 34, 0.15 * Math.PI, 0.85 * Math.PI); }
-  else c.arc(0, -320, 30, 0.3 * Math.PI, 0.7 * Math.PI);
-  c.stroke();
 }
 
 // ---------- props and graphics ----------
@@ -330,7 +159,7 @@ export function drawActor(c: C, actor: Actor, t: number, open: number) {
 
 /** Box around an item in its own space: left, top, right, bottom. */
 export function bounds(a: Actor): [number, number, number, number] {
-  if (a.kind === 'person') return [-110, -440, 110, 30];
+  if (a.kind === 'person') { const [sx, sy] = bodyScale(a.look); return [-110 * sx, -460 * sy, 110 * sx, 30 * sy]; }
   if (a.kind === 'graphic') {
     if (a.graphic === 'speech' || a.graphic === 'thought') return [-230, -130, 230, 160];
     if (a.graphic === 'caption') return [-320, -70, 320, 70];
@@ -414,7 +243,7 @@ export type Handle = (typeof HANDLES)[number];
 /** Where the draggable joint handles of a character are, in scene space. */
 export function handles(a: Actor, t: number): Record<Handle, Point> {
   const k = sample(a, t), an = angles(k, t), s = skeleton(an, k.pose === 'sit');
-  const at = (p: Point) => toStage(a, k, [p[0] * an.turn, p[1] - an.lift + an.drop]);
+  const at = (p: Point) => toStage(a, k, fromSkeleton(a.look!, k, t, p));
   return { armL: at(s.armL.end), armR: at(s.armR.end), legL: at(s.legL.end), legR: at(s.legR.end), head: at([s.head[0], s.head[1] - 95]) };
 }
 

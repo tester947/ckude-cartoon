@@ -1,19 +1,23 @@
-# Cartoon Maker
+# ToonMaker AI
 
-2D puppet-cartoon maker for Android. Works offline, no login.
+2D cartoon maker for Android. Works offline, no login, no watermark.
 
-## Features
-- **Projects:** tall, wide or square; 24 or 30 fps; blank or sample story; rename, copy, delete, autosave, undo and redo
-- **Scenes:** add, copy, reorder and delete; cut, fade, dip and slide transitions; preview the whole film or loop one scene
-- **Characters:** 6 characters with editable colours, hair and outfit, saved looks, 15 actions, 9 expressions
-- **Posing:** drag hands, feet and head (elbows and knees follow), tilt, lean, mirror and reset; keyframes with three movement styles
-- **Stage:** drag, pinch and turn; layers with hide and lock; 14 props, 10 backgrounds and your own pictures
-- **Camera:** pan, zoom and shake; safe-area guides
-- **Text:** speech and thought bubbles, captions, titles and stickers, each with start and end times
-- **Sound:** record or import voices and music, built-in effects and a tune; trim, volume, fade, mute; mouth movement follows loudness
-- **Export:** 720p or 1080p video with sound, then save or share. Upright and sideways editing. No watermark
+## Character Studio
+- 24 original ready-made characters (kids, teens, adults, elderly, jobs, fantasy, heroes, animals)
+- Search, category filters and favourites
+- Create step by step or change any character: body, age, skin, face, eyes, brows, nose, mouth, hair, beard, clothes, shoes, glasses, hats, earrings
+- Random, reset, undo, redo, zoom, turn and try expressions
+- My Characters: save, rename, duplicate, delete, share as picture. Ready-made characters are never overwritten
+
+## Videos
+- Short (9:16) videos are edited upright, landscape (16:9) videos sideways, square upright
+- Five sections: Add, Edit, Sound, Camera, Scene. Less-used options are under "More"
+- Scenes with transitions, actions, expressions, posing by dragging, keyframes, layers, camera moves
+- Speech bubbles, captions, titles, stickers, voice recording, imported sound and pictures
+- 720p or 1080p export
 
 Mouth movement follows how loud the voice is, not the exact sounds spoken.
+The app does not use any AI service; "AI" is part of the name only.
 
 ## Get the APK
 1. Open the **Actions** tab on GitHub and pick the latest **Build Android APK** run.
