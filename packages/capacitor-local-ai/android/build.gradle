@@ -27,5 +27,7 @@ repositories {
 
 dependencies {
     implementation project(':capacitor-android')
+    // For the screen and file-picker classes; capacitor-android does not pass these on.
+    implementation "androidx.appcompat:appcompat:${project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.1'}"
     implementation "com.google.ai.edge.litertlm:litertlm-android:$litertlmVersion"
 }
