@@ -1,49 +1,51 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { W, H, type Project } from './model.ts';
-import { render } from './draw.ts';
-import { audio, mouthAt, playVoices, prepare } from './audio.ts';
+import { size, totalDuration, type Project } from './model.ts';
+import { renderAt } from './draw.ts';
+import { audio, mouths, playSound, prepare } from './audio.ts';
 
 const TYPES = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
 
-/** Records the scene in real time, picture and sound together. */
-export async function exportVideo(p: Project, canvas: HTMLCanvasElement, progress: (f: number) => void, cancelled: () => boolean): Promise<Blob | null> {
+/** Records the whole film in real time, picture and sound together. `quality` is the short side in pixels. */
+export async function exportVideo(p: Project, canvas: HTMLCanvasElement, quality: 720 | 1080, progress: (f: number) => void, cancelled: () => boolean): Promise<Blob | null> {
   await audio().resume();
   await prepare(p);
-  canvas.width = W; canvas.height = H;
+  const { w, h } = size(p);
+  canvas.width = (w * quality) / 720; canvas.height = (h * quality) / 720;
   const c = canvas.getContext('2d')!;
-  const frame = (t: number) => render(c, p, t, (id, at) => mouthAt(p, id, at));
+  const duration = totalDuration(p);
+  const frame = (t: number) => renderAt(c, p, t, mouths);
   frame(0);
 
   const out = audio().createMediaStreamDestination();
-  const stream = canvas.captureStream(30);
+  const stream = canvas.captureStream(p.fps);
   out.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
   // A silent source keeps the audio track running in scenes without voice.
   const silence = audio().createConstantSource();
   silence.offset.value = 0; silence.connect(out); silence.start();
 
   const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
-  const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
+  const rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: quality === 1080 ? 8_000_000 : 4_000_000 });
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => chunks.push(e.data);
   const stopped = new Promise<void>((resolve) => (rec.onstop = () => resolve()));
   rec.start(500);
   const began = audio().currentTime;
-  const stopVoices = playVoices(p, 0, out);
+  const stopSound = playSound(p, 0, out);
 
   await new Promise<void>((resolve) => {
     const step = () => {
       const t = audio().currentTime - began;
-      if (t >= p.duration || cancelled() || document.hidden) return resolve();
-      frame(t); progress(t / p.duration);
+      if (t >= duration || cancelled() || document.hidden) return resolve();
+      frame(t); progress(t / duration);
       requestAnimationFrame(step);
     };
     step();
   });
-  const complete = audio().currentTime - began >= p.duration;
+  const complete = audio().currentTime - began >= duration;
   rec.stop(); await stopped;
-  stopVoices(); silence.stop(); stream.getTracks().forEach((t) => t.stop());
+  stopSound(); silence.stop(); stream.getTracks().forEach((t) => t.stop());
   return complete ? new Blob(chunks, { type: rec.mimeType }) : null;
 }
 
