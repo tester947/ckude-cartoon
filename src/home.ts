@@ -5,6 +5,7 @@ import { deleteProject, listProjects, saveProject } from './store.ts';
 import { LIBRARY, myCharacters } from './characters.ts';
 import { characterEditor, gallery, portrait } from './studio.ts';
 import { editor } from './editor.ts';
+import { settings } from './settings.ts';
 import { button, h, orient, root, sheet, tile } from './ui.ts';
 
 const SHAPES: Record<Format, [string, string]> = { '9:16': ['📱', 'Short video'], '16:9': ['🖥️', 'Landscape video'], '1:1': ['🔲', 'Square video'] };
@@ -39,7 +40,7 @@ export async function home() {
 
   const recent = myCharacters().slice(0, 6);
   root.replaceChildren(h('div', { className: 'home' },
-    h('h1', {}, '🎬 ToonMaker AI'),
+    h('div', { className: 'title' }, h('h1', { className: 'grow' }, '🎬 ToonMaker AI'), button('⚙️', () => settings(home), 'icon', 'Settings')),
     h('h3', {}, 'Make a new video'),
     h('div', { className: 'tiles' }, ...(Object.keys(FORMATS) as Format[]).map((f) => tile(SHAPES[f][0], SHAPES[f][1], () => wizard(f, projects.length + 1)))),
     button('🧑‍🎨 Characters: choose, change or create', () => gallery(undefined, home), 'primary big', 'Characters: choose, change or create'),
@@ -49,7 +50,7 @@ export async function home() {
       return h('button', { type: 'button', className: 'thumb', onclick: () => characterEditor(c, () => home()) }, canvas, c.name);
     }))] : []),
     h('h3', {}, 'My videos'), list,
-    h('p', { className: 'note' }, `${LIBRARY.length} ready-made characters. Everything stays on this phone and works offline. No account, no watermark.`)));
+    h('p', { className: 'note' }, `${LIBRARY.length} ready-made characters. Your cartoons stay on this phone and it works offline. No account needed, no watermark.`)));
 }
 
 function wizard(format: Format, n: number) {

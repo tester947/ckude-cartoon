@@ -6,6 +6,8 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      HAS_UPLOAD_KEY: ${{ secrets.UPLOAD_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,6 +28,23 @@ jobs:
       - name: Allow microphone
         run: sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />#' android/app/src/main/AndroidManifest.xml && grep -q RECORD_AUDIO android/app/src/main/AndroidManifest.xml
       - run: npx cap sync android
+      # Google sign-in is switched on by the Firebase file, from a secret or from the repository.
+      - name: Add Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          elif [ -f google-services.json ]; then cp google-services.json android/app/
+          else echo "::warning::No google-services.json, so this build has Google sign-in switched off."; exit 0; fi
+          grep -q '"com.tester947.cartoonmaker"' android/app/google-services.json || { echo "::error::google-services.json is for a different package name."; exit 1; }
+      # Play Store needs a higher number for every release.
+      - name: Set the version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i "s/versionCode 1$/versionCode $GITHUB_RUN_NUMBER/; s/versionName \"1.0\"/versionName \"$VERSION\"/" android/app/build.gradle
+          grep -q "versionCode $GITHUB_RUN_NUMBER$" android/app/build.gradle && grep -q "versionName \"$VERSION\"" android/app/build.gradle
+          # Code shrinking is off until the release build has been tried on a phone.
+          sed -i 's/minifyEnabled true/minifyEnabled false/' android/app/build.gradle
       # Keeps the same signing key between builds, so updates install over the old app.
       - uses: actions/cache@v4
         with:
@@ -37,3 +56,37 @@ jobs:
         with:
           name: cartoon-maker-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      # Register these in Firebase (Project settings > your Android app > Add fingerprint).
+      - name: Show the test build's fingerprints
+        run: keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -E "SHA1:|SHA256:"
+      # ----- Play Store files, only once an upload key has been added as a secret -----
+      - name: Build the signed Play Store files
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if grep -q "example\.com'" src/config.ts; then echo "::error::Replace the example.com values in src/config.ts first."; exit 1; fi
+          KEY="$RUNNER_TEMP/upload.keystore"
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$KEY"
+          cd android
+          ./gradlew bundleRelease assembleRelease \
+            -Pandroid.injected.signing.store.file="$KEY" -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          keytool -list -v -keystore "$KEY" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | grep -E "SHA1:|SHA256:"
+          rm "$KEY"
+      # Without a key, still check that the release version compiles.
+      - name: Check the release build
+        if: env.HAS_UPLOAD_KEY != 'true'
+        run: ./gradlew bundleRelease
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_UPLOAD_KEY == 'true'
+        with:
+          name: cartoon-maker-play-store
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release.apk
+

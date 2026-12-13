@@ -1,0 +1,8 @@
+{
+  "name": "capacitor-google-account",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sign in with Google through Firebase Authentication, sign out and delete the account",
+  "capacitor": { "android": { "src": "android" } },
+  "peerDependencies": { "@capacitor/core": ">=9.0.0" }
+}
