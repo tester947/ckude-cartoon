@@ -20,6 +20,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx cap add android
+      # The on-device AI library needs a newer Kotlin than the project template brings.
+      - name: Set Kotlin version
+        run: sed -i "s#^\( *\)classpath .com.android.tools.build:gradle.*#&\n\1classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.21'#" android/build.gradle && grep -q kotlin-gradle-plugin android/build.gradle
       - name: Allow microphone
         run: sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />#' android/app/src/main/AndroidManifest.xml && grep -q RECORD_AUDIO android/app/src/main/AndroidManifest.xml
       - run: npx cap sync android

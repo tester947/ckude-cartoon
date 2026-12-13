@@ -30,3 +30,18 @@ This is a test build (debug signed), not one for the Play Store.
     npm ci
     npm run dev     # open the shown address in a browser
     npm test
+
+## AI helper (✨ in the editor)
+
+Say what should happen in English or Telugu. The app lists the changes, and nothing changes until you press **Apply**. One **Undo** reverses the whole request.
+
+- **Simple requests work at once**, with no model: adding characters and things, backgrounds, actions, faces, speech in "quotes", new scenes, zoom.
+  Example: `Add a rabbit in a garden, make it jump three times and look happy` or `కుందేలు తోటలో మూడు సార్లు దూకాలి`
+- **Free-form requests** need a model on the phone. Open **AI model** in the helper and either download Gemma 4 E2B (about 2.6 GB, Wi-Fi by default) or choose a `.litertlm` file you downloaded yourself.
+  [Gemma 3 1B](https://huggingface.co/litert-community/Gemma3-1B-IT) is smaller (about 530 MB); accept its licence on that page, download the `.litertlm` file, then use **Choose file**.
+- **Voices** come from the phone's own speech engine. For Telugu, install the Telugu voice in the phone's text-to-speech settings.
+- Words and projects stay on the phone. The internet is only used to download the model.
+
+After a download finishes, open the helper again if it was closed, so the file can be checked.
+
+**Not yet tried on a real phone:** model speed and memory use, how well it follows Telugu, and the phone's voices.

@@ -78,6 +78,14 @@ with sync_playwright() as p:
     b('Close').click(); b('Back').click()
     page.set_viewport_size(upright)
     b('Options for Video 2').click(); b('🗑️ Delete').click(); count('.card', 1); shot('home-after')
+    # The AI helper with simple requests (a browser has no model): preview, apply, one-step undo.
+    b('Short video').click(); b('Start blank').click(); b('AI helper').click()
+    page.get_by_label('What should happen?').fill('Add a rabbit in a garden, make it jump three times and look happy')
+    b('Show the changes').click(); page.locator('.ai .result li').first.wait_for(); shot('ai-preview')
+    b('Apply').click(); page.locator('.sheet').wait_for(state='detached')
+    assert page.locator('.marks .key').count() >= 2, 'the rabbit has keyframes'
+    shot('ai-applied'); b('Undo').click(); count('.marks .key', 0); b('Back').click()
+
     print('videos', video.stat().st_size, wide.stat().st_size)
     print('errors', errors)
     assert not errors

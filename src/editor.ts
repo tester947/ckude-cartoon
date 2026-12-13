@@ -14,6 +14,8 @@ import { saveMedia, saveProject } from './store.ts';
 import { exportVideo, shareVideo } from './video.ts';
 import { LIBRARY, myCharacters, type Character } from './characters.ts';
 import { characterEditor, gallery, portrait } from './studio.ts';
+import { assistant } from './ai/assistant.ts';
+import { unloadModel } from './ai/engine.ts';
 import { button, chips, h, more, onBack, orient, pickFile, root, row, tile } from './ui.ts';
 
 // ---------- the video editor ----------
@@ -293,6 +295,29 @@ export function editor(start: Project, exit: () => void) {
     save(); await prepare(project); refresh();
   }
 
+  function askAi() {
+    if (recording || busy) return;
+    stop();
+    assistant({
+      project: () => project, index: () => index, selected: () => selected,
+      commit: async (outcome) => {
+        if (closed) return;
+        stop();
+        if (JSON.stringify(outcome.project) !== JSON.stringify(project)) {
+          history.push(project);
+          project = outcome.project;
+          save();
+        }
+        index = outcome.index; selected = outcome.selected; time = 0;
+        await prepare(project);
+        if (closed) return;
+        refresh();
+        if (outcome.after?.do === 'export') startExport();
+        else if (outcome.after) preview();
+      },
+    });
+  }
+
   async function record() {
     if (recording) return recording();
     stop();
@@ -340,6 +365,7 @@ export function editor(start: Project, exit: () => void) {
   // ----- export -----
   function startExport() {
     stop();
+    unloadModel(); // making a video needs the memory
     const quality = h('select', {}, h('option', { value: '720' }, '720p (smaller, faster)'), h('option', { value: '1080' }, '1080p (sharper)'));
     const out = h('canvas');
     const status = h('p', {}, `${project.format} · ${totalDuration(project)}s · ${project.fps} fps. No watermark.`);
@@ -573,6 +599,7 @@ export function editor(start: Project, exit: () => void) {
     if (root.querySelector('.editor.preview')) return stop();
     if (recording) recording();
     stop(); closed = true; release();
+    unloadModel();
     document.removeEventListener('visibilitychange', onHide);
     await saving; exit();
   }
@@ -586,6 +613,7 @@ export function editor(start: Project, exit: () => void) {
     h('header', {}, button('‹', leave, 'icon', 'Back'), saved,
       button('↶', () => { if (!recording) restore(history.undo(project)); }, 'icon', 'Undo'),
       button('↷', () => { if (!recording) restore(history.redo(project)); }, 'icon', 'Redo'),
+      button('✨', askAi, 'icon', 'AI helper'),
       button('Export', () => { if (!recording) startExport(); }, 'primary')),
     h('div', { className: 'stagewrap' }, canvas),
     h('div', { className: 'side' },

@@ -1,0 +1,33 @@
+ext {
+    litertlmVersion = project.hasProperty('litertlmVersion') ? rootProject.ext.litertlmVersion : '0.17.1'
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace = "com.tester947.localai"
+    compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 37
+    defaultConfig {
+        minSdk = project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    // For the screen and file-picker classes; capacitor-android does not pass these on.
+    implementation "androidx.appcompat:appcompat:${project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.1'}"
+    implementation "com.google.ai.edge.litertlm:litertlm-android:$litertlmVersion"
+}

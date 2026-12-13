@@ -21,6 +21,7 @@ export function poseAngles(pose: string, t: number): Limbs {
   if (pose === 'sit') a.drop = 75;
   if (pose === 'jump') { a.lift = Math.abs(Math.sin(t * 5)) * 90; a.armL = a.armR = 2.4; }
   if (pose === 'cheer') a.armL = a.armR = 2.6 + swing * 0.2;
+  if (pose === 'dance') { const s = Math.sin(t * 6); a.armL = 1.6 + s; a.armR = 1.6 - s; a.elbowL = a.elbowR = 0.6; a.legL = Math.max(0, s) * 0.5; a.legR = Math.max(0, -s) * 0.5; a.lean = s * 0.12; a.head = -s * 0.1; a.lift = Math.abs(s) * 18; }
   if (pose === 'gasp') { a.armL = a.armR = 0.9; a.elbowL = a.elbowR = 2.1; a.headY = -6; }
   return a;
 }
