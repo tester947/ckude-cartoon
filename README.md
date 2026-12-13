@@ -48,7 +48,7 @@ After a download finishes, open the helper again if it was closed, so the file c
 
 ## Character and object library
 
-All artwork is drawn by code (`species.ts`, `person.ts`, `props.ts`), so it adds no image files and works offline.
+123 characters, 87 things and 17 backgrounds. All artwork is drawn by code (`species.ts`, `person.ts`, `props.ts`), so it adds no image files and works offline.
 
 - **Characters:** people of different ages, jobs and dress; animals; birds; insects; fruits; vegetables; fantasy characters. Search works in English and, for most, Telugu.
 - **Things:** grouped as Home, Kitchen, Tech, Vehicles, School & work and Nature & places.
