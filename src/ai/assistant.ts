@@ -56,7 +56,7 @@ export function assistant(host: Host) {
   const chosen = () => usable().find((m) => m.id === remember('ai-model')) ?? usable()[0];
 
   async function fromModel(request: string, names: string[]): Promise<Action[]> {
-    const system = systemPrompt(names);
+    const system = systemPrompt(names, request);
     let prompt = userPrompt(request, host.project(), host.index());
     let problem = '';
     for (let attempt = 0; attempt < 2; attempt++) { // one chance to correct itself

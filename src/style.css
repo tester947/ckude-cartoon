@@ -170,3 +170,5 @@ details[open] > summary::before { content: '▾'; }
 /* Full-screen preview: only the film. Tap to stop. */
 .editor.preview { display: flex; max-width: none; background: #000; }
 .editor.preview header, .editor.preview .side, .editor.preview .rotate { display: none; }
+.chips input.find { width: 110px; box-sizing: border-box; min-height: 36px; border-radius: 20px; flex: none; }
+.strip.small canvas { width: 48px; height: 64px; }

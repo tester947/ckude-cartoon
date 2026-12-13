@@ -1,8 +1,12 @@
+import { SPECIES_IDS } from './species.ts';
+
 export const FORMATS = { '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [720, 720] } as const;
 export type Format = keyof typeof FORMATS;
 export const size = (p: { format: Format }) => ({ w: FORMATS[p.format][0], h: FORMATS[p.format][1] });
 
-export const POSES = ['stand', 'talk', 'blink', 'wave', 'point', 'shrug', 'laugh', 'nod', 'turn', 'walk', 'run', 'sit', 'jump', 'cheer', 'gasp', 'dance'] as const;
+export const POSES = ['stand', 'talk', 'blink', 'wave', 'point', 'shrug', 'laugh', 'nod', 'turn', 'walk', 'run', 'sit', 'jump', 'cheer', 'gasp', 'dance', 'clap', 'eat', 'sleep', 'fly', 'swim', 'fall', 'spin', 'shake', 'bounce', 'on'] as const;
+/** What things (not people) can do. 'on' opens, switches on or rings. */
+export const THING_POSES: readonly string[] = ['stand', 'on', 'spin', 'shake', 'bounce'];
 export type Pose = (typeof POSES)[number];
 export const FACES = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'confused', 'crying', 'laughing'] as const;
 export type Face = (typeof FACES)[number];
@@ -18,7 +22,7 @@ export const noJoints = (): Joints => ({ armL: 0, armR: 0, elbowL: 0, elbowR: 0,
 
 /** The choices for each part of a character. The order here is the order shown in the studio. */
 export const PARTS = {
-  species: ['human', 'cat', 'dog', 'bear', 'rabbit'],
+  species: SPECIES_IDS,
   face: ['round', 'oval', 'square', 'heart', 'long'],
   eyes: ['round', 'oval', 'big', 'small', 'lashes'],
   brows: ['normal', 'thick', 'thin', 'curved', 'straight'],
@@ -26,11 +30,11 @@ export const PARTS = {
   mouth: ['smile', 'simple', 'lips', 'teeth', 'tiny'],
   hairStyle: ['short', 'side', 'spiky', 'curly', 'long', 'ponytail', 'pigtails', 'bun', 'afro', 'bald'],
   facialHair: ['none', 'mustache', 'beard'],
-  outfit: ['shirt', 'tshirt', 'hoodie', 'dress', 'kurta', 'suit', 'coat', 'uniform', 'hero'],
-  bottom: ['pants', 'shorts', 'skirt'],
+  outfit: ['shirt', 'tshirt', 'hoodie', 'dress', 'kurta', 'suit', 'coat', 'uniform', 'hero', 'sari', 'robe', 'cape'],
+  bottom: ['pants', 'shorts', 'skirt', 'dhoti'],
   shoes: ['shoes', 'sneakers', 'boots', 'sandals'],
   glasses: ['none', 'round', 'square', 'sun'],
-  hat: ['none', 'cap', 'hat', 'crown', 'police', 'nurse', 'bow'],
+  hat: ['none', 'cap', 'hat', 'crown', 'police', 'nurse', 'bow', 'chef', 'helmet', 'hardhat', 'witch', 'turban', 'hijab'],
   earrings: ['none', 'studs', 'hoops'],
 } as const;
 export type Part = keyof typeof PARTS;

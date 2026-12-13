@@ -17,9 +17,25 @@ export const CHARACTER_WORDS: Record<string, string[]> = {
   'Doctor Neha': ['doctor', 'డాక్టర్', 'వైద్యు'],
   'Officer Khan': ['police', 'officer', 'పోలీస్'],
   Princess: ['princess', 'యువరాణి', 'yuvarani'],
-  King: ['king', 'రాజు', 'raju'],
+  King: ['king', 'రాజు'],
   Wizard: ['wizard', 'మాంత్రికుడు'],
   'Captain Star': ['superhero', 'hero', 'సూపర్ హీరో', 'హీరో'],
+  // English names match by themselves; these are other words and Telugu.
+  Lion: ['సింహ', 'simham'], Tiger: ['పులి', 'puli'], Elephant: ['ఏనుగు', 'enugu'], Monkey: ['కోతి', 'kothi', 'koti'],
+  Cow: ['ఆవు', 'aavu'], Buffalo: ['గేదె', 'gede', 'bull'], Goat: ['మేక', 'meka'], Sheep: ['గొర్రె', 'gorre'], Horse: ['గుర్ర', 'gurram'],
+  Donkey: ['గాడిద', 'gadida'], Camel: ['ఒంటె', 'onte'], Deer: ['జింక', 'jinka'], Giraffe: ['జిరాఫీ'], Zebra: ['జీబ్రా'], Fox: ['నక్క', 'nakka'],
+  Wolf: ['తోడేలు', 'thodelu'], Panda: ['పాండా'], Pig: ['పంది'], Kangaroo: ['కంగారూ'], Squirrel: ['ఉడత', 'udatha'], Mouse: ['ఎలుక', 'eluka', 'rat'],
+  Frog: ['మండూక', 'kappa'], Crocodile: ['మొసలి', 'mosali'],
+  Parrot: ['చిలుక', 'chiluka'], Crow: ['కాకి', 'kaki'], Pigeon: ['పావురం', 'pavuram'], Sparrow: ['పిచ్చుక', 'pichuka'], Peacock: ['నెమలి', 'nemali'],
+  Eagle: ['గద్ద', 'gadda'], Owl: ['గుడ్లగూబ'], Duck: ['బాతు', 'bathu'], Swan: ['హంస', 'hamsa'], Hen: ['కోడి', 'kodi', 'chicken'], Rooster: ['పుంజు', 'punju'],
+  Butterfly: ['సీతాకోక'], Bee: ['తేనెటీగ', 'honeybee'], Ant: ['చీమ', 'cheema'], Spider: ['సాలీడు'],
+  Apple: ['ఆపిల్', 'యాపిల్'], Orange: ['నారింజ'], Mango: ['మామిడి', 'mamidi'], Banana: ['అరటి', 'arati'], Grapes: ['ద్రాక్ష'], Watermelon: ['పుచ్చకాయ'],
+  Pineapple: ['అనాస'], Coconut: ['కొబ్బరి', 'kobbari'], Papaya: ['బొప్పాయి'], Lemon: ['నిమ్మ'],
+  Tomato: ['టమాట', 'టొమాటో', 'tamata'], Brinjal: ['వంకాయ', 'vankaya', 'eggplant'], Potato: ['బంగాళాదుంప', 'ఆలూ'], Onion: ['ఉల్లి', 'ulli'],
+  Carrot: ['క్యారెట్'], Pumpkin: ['గుమ్మడి'], Chilli: ['మిరప', 'mirapa', 'chili'], Cabbage: ['క్యాబేజీ'], Corn: ['మొక్కజొన్న', 'maize'],
+  Ghost: ['దెయ్య', 'dayyam'], Monster: ['రాక్షస', 'rakshasa'], Robot: ['రోబో'], Alien: ['ఏలియన్'], Dragon: ['డ్రాగన్'], Fairy: ['దేవకన్య'],
+  Farmer: ['రైతు', 'raithu', 'rythu'], Chef: ['cook', 'వంటవాడు'], Baby: ['పాపాయి', 'శిశువు', 'papayi'], Nurse: ['నర్సు'], Astronaut: ['వ్యోమగామి'],
+  Firefighter: ['fireman'], Soldier: ['సైనికు'], Witch: ['మంత్రగత్తె'],
 };
 
 export function findCharacter(wanted: string, characters: Character[]): Character | undefined {

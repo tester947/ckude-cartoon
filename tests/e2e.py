@@ -41,7 +41,7 @@ with sync_playwright() as p:
     b('Add').click(); page.locator('.panel .thumb', has_text='Ravi').click()
     b('wave').click(); b('Faces').click(); b('happy').click(); b('Adjust').click()
     b('Change look').click(); b('Extras').click(); page.locator('.studio-panel .thumb', has_text='Sun').click(); b('Save').click()
-    b('Add').click(); b('Things').click(); page.locator('.panel .thumb', has_text='tree').click()
+    b('Add').click(); b('Things').click(); b('Nature & places').click(); page.locator('.panel .thumb', has_text='tree').click()
     slider = page.get_by_label('Time'); slider.fill('3')
     stage = page.locator('#stage').bounding_box()
     at = lambda x, y: (stage['x'] + x / 720 * stage['width'], stage['y'] + y / 1280 * stage['height'])
@@ -51,6 +51,12 @@ with sync_playwright() as p:
     b('Sound').click(); b('● Record voice').click(); page.wait_for_timeout(1500); b('■ Stop recording').click()
     page.locator('.marks .voice').wait_for()
     b('Scene').click(); page.locator('.panel .thumb', has_text='school').click(); b('This scene').click(); page.get_by_label('Seconds').select_option('5')
+    # Things: search, switch on, and drive across.
+    b('Add').click(); b('Things').click(); b('Tech').click(); page.locator('.panel .thumb', has_text='television').click()
+    b('on / open').click()
+    b('Add').click(); page.get_by_label('Search things').fill('గుడి'); count('.panel .thumb', 3); shot('search')
+    page.get_by_label('Search things').fill(''); b('Vehicles').click(); shot('vehicles')
+    page.locator('.panel .thumb', has_text='auto').click(); b('shake').click(); shot('thing-actions')
     b('Back').click(); b('Video 1').wait_for() if False else b('Open Video 1').wait_for()
     page.reload(); b('Open Video 1').click()
     assert page.locator('.marks .voice').count() == 1, 'project survived reload'

@@ -1,10 +1,10 @@
 import {
-  EASES, FACES, History, POSES, TRANSITIONS, clamp, copyScene, newClip, newScene, noJoints, reorder, sample,
+  EASES, FACES, History, POSES, THING_POSES, TRANSITIONS, clamp, copyScene, newClip, newScene, noJoints, reorder, sample,
   sampleCamera, sceneAt, sceneStart, setCameraKey, setKey, size, snap, totalDuration, uid,
   type Actor, type Clip, type Project,
 } from './model.ts';
 import {
-  BACKGROUNDS, GRAPHICS, HANDLES, PROPS, cameraFor, drawActor, drawBackground, drawGuides, handles, hasText, hit, images,
+  BACKGROUNDS, GRAPHICS, HANDLES, PROPS, bounds, cameraFor, drawActor, drawBackground, drawGuides, handles, hasText, hit, images,
   onScreen, renderAt, renderScene, toLocal, toWorld, type Handle,
 } from './draw.ts';
 import { reach, toSkeleton } from './person.ts';
@@ -14,6 +14,8 @@ import { saveMedia, saveProject } from './store.ts';
 import { exportVideo, shareVideo } from './video.ts';
 import { LIBRARY, myCharacters, type Character } from './characters.ts';
 import { characterEditor, gallery, portrait } from './studio.ts';
+import { armShift } from './species.ts';
+import { GROUPS, SKY, findThings, thingName } from './props.ts';
 import { assistant } from './ai/assistant.ts';
 import { unloadModel } from './ai/engine.ts';
 import { button, chips, h, more, onBack, orient, pickFile, root, row, tile } from './ui.ts';
@@ -29,6 +31,8 @@ export function editor(start: Project, exit: () => void) {
   let time = 0; // within the current scene
   let section: Section = 'add';
   let adding: 'people' | 'things' | 'words' = 'people';
+  let group = GROUPS[0];
+  let wanted = ''; // search words for things
   let editing: 'action' | 'face' | 'adjust' | 'order' = 'action';
   let sceneTab: 'background' | 'settings' = 'background';
   let playing: (() => void) | null = null;
@@ -223,7 +227,7 @@ export function editor(start: Project, exit: () => void) {
         const local = toSkeleton(a.look!, k, time, toLocal(a, k, ...toWorld(project, scene(), time, p.x, p.y)));
         const next = handle === 'head'
           ? { ...k.joints, head: clamp(Math.atan2(local[0], -(local[1] + 270)) - k.joints.lean, -0.7, 0.7) }
-          : reach(handle, local, k, time);
+          : reach(handle, [local[0] - armShift(a.look!.species) * (handle === 'armL' ? -1 : handle === 'armR' ? 1 : 0), local[1]], k, time);
         setKey(a, time, { joints: next });
       } else setKey(a, time, {
         x: grab.x + (cx - grab.cx) / zoom, y: grab.y + (cy - grab.cy) / zoom,
@@ -250,7 +254,11 @@ export function editor(start: Project, exit: () => void) {
     const n = scene().actors.filter((x) => x.kind !== 'graphic').length;
     const spot = at ?? { x: w * [0.27, 0.73, 0.5][n % 3], y: ht * 0.86 - (Math.floor(n / 3) % 3) * 90, scale: Math.min(1, ht / 850) };
     const item: Actor = { ...a, id: uid(), keys: [{ t: 0, ...spot, rot: 0, pose: 'stand', flip: false }] };
-    edit(() => { scene().actors.push(item); selected = item.id; section = 'edit'; editing = item.kind === 'person' ? 'action' : 'adjust'; });
+    edit(() => { scene().actors.push(item); selected = item.id; section = 'edit'; editing = item.kind === 'graphic' ? 'adjust' : 'action'; });
+  }
+  function addThing(prop: string) {
+    const { w, h: ht } = size(project), scale = Math.min(1, ht / 850);
+    add({ kind: 'prop', name: prop, prop }, SKY[prop] ? { x: w / 2, y: Math.max(ht * SKY[prop], 320 * scale), scale } : undefined);
   }
   function addGraphic(graphic: string) {
     const { w, h: ht } = size(project);
@@ -405,9 +413,20 @@ export function editor(start: Project, exit: () => void) {
       for (const c of [...myCharacters(), ...LIBRARY].slice(0, 12)) strip.append(thumbButton(c.name, (x) => portrait(x.canvas, c.look), () => person(c)));
     } else if (adding === 'things') {
       strip.append(h('button', { type: 'button', className: 'thumb all', ariaLabel: 'My picture', onclick: () => pickFile('image/*', (f) => addPicture(f, false)) }, h('span', {}, '📷'), 'My picture'));
-      for (const prop of PROPS) strip.append(thumbButton(prop, (c) => {
-        c.translate(36, 80); c.scale(0.15, 0.15); drawActor(c, { id: '', kind: 'prop', name: '', prop, keys: [{ t: 0, x: 0, y: 0, scale: 1, rot: 0, pose: 'stand', flip: false }] }, 0, 0);
-      }, () => add({ kind: 'prop', name: prop, prop })));
+      const picture = strip.firstElementChild!;
+      const thing = (prop: string) => thumbButton(thingName(prop), (c) => {
+        const item: Actor = { id: '', kind: 'prop', name: '', prop, keys: [{ t: 0, x: 0, y: 0, scale: 1, rot: 0, pose: 'stand', flip: false }] };
+        const [l, t, r, b] = bounds(item), s = Math.min(68 / (r - l), 88 / (b - t));
+        c.translate(36 - ((l + r) / 2) * s, 48 - ((t + b) / 2) * s); c.scale(s, s); drawActor(c, item, 0.4, 0);
+      }, () => addThing(prop));
+      const fill = () => strip.replaceChildren(picture, ...findThings(PROPS, wanted, group).map(thing));
+      const groups = chips(GROUPS.map((g) => [g, g] as const), wanted ? '' : group, (v) => { group = v; wanted = ''; renderPanel(); });
+      const search = h('input', { type: 'search', className: 'find', placeholder: '🔍 Search', value: wanted, ariaLabel: 'Search things' });
+      search.oninput = () => { wanted = search.value; fill(); };
+      groups.prepend(search); // one row, so the pictures stay on screen
+      strip.classList.add('small');
+      fill();
+      return [...out, groups, strip];
     } else {
       const names = [['💬', 'Speech'], ['💭', 'Thought'], ['📝', 'Caption'], ['🔤', 'Title'], ['❤️', 'Heart'], ['💥', 'Burst'], ['💧', 'Sweat'], ['💨', 'Speed'], ['❓', 'Question'], ['❗', 'Exclaim']];
       return [...out, h('div', { className: 'tiles five' }, ...GRAPHICS.map((g, i) => tile(names[i][0], names[i][1], () => addGraphic(g))))];
@@ -436,7 +455,7 @@ export function editor(start: Project, exit: () => void) {
       const down = button('↓', () => edit(() => reorder(scene().actors, i, i - 1)), 'icon', 'Send backward');
       up.disabled = i === list.length - 1; down.disabled = i === 0;
       return h('div', { className: 'row layer' },
-        button(a.text ? `${a.name}: ${a.text.slice(0, 14)}` : a.name, () => { selected = a.id; editing = a.kind === 'person' ? 'action' : 'adjust'; refresh(); }, a.id === selected ? 'on grow' : 'grow'),
+        button(a.text ? `${a.name}: ${a.text.slice(0, 14)}` : a.name, () => { selected = a.id; editing = a.kind === 'graphic' ? 'adjust' : 'action'; refresh(); }, a.id === selected ? 'on grow' : 'grow'),
         up, down,
         button(a.hidden ? '🙈' : '👁️', () => edit(() => { scene().actors[i].hidden = !a.hidden; }), 'icon', a.hidden ? 'Show' : 'Hide'),
         button(a.locked ? '🔒' : '🔓', () => edit(() => { scene().actors[i].locked = !a.locked; }), 'icon', a.locked ? 'Unlock' : 'Lock'));
@@ -476,11 +495,16 @@ export function editor(start: Project, exit: () => void) {
     const person = a.kind === 'person';
     const pages: (readonly [typeof editing, string])[] = person
       ? [['action', 'Actions'], ['face', 'Faces'], ['adjust', 'Adjust'], ['order', 'Layers']]
-      : [['adjust', a.kind === 'graphic' ? 'Words' : 'Adjust'], ['order', 'Layers']];
+      : a.kind === 'graphic' ? [['adjust', 'Words'], ['order', 'Layers']] : [['action', 'Actions'], ['adjust', 'Adjust'], ['order', 'Layers']];
     const page = pages.some(([id]) => id === editing) ? editing : pages[0][0];
     const out: HTMLElement[] = [chips(pages, page, (v) => { editing = v; draw(); renderPanel(); })];
     if (page === 'order') return [...out, orderList()];
-    if (page === 'action') return [...out, h('div', { className: 'options' }, ...POSES.map((pose) => button(pose === 'stand' ? 'idle' : pose, () => change({ pose }), k.pose === pose ? 'on' : '')))];
+    if (page === 'action') {
+      // People act; things move, spin or switch on.
+      const poses = person ? POSES.filter((pose) => pose !== 'on') : THING_POSES;
+      const label = (pose: string) => (pose === 'stand' ? (person ? 'idle' : 'still / off') : pose === 'on' ? 'on / open' : pose);
+      return [...out, h('div', { className: 'options' }, ...poses.map((pose) => button(label(pose), () => change({ pose: pose as typeof k.pose }), k.pose === pose ? 'on' : '')))];
+    }
     if (page === 'face') return [...out, h('div', { className: 'options' }, ...FACES.map((face) => button(face, () => change({ face }), k.face === face ? 'on' : '')))];
     const tools = h('div', { className: 'tiles five' },
       tile('➕', 'Bigger', () => change({ scale: Math.min(4, k.scale * 1.15) })),

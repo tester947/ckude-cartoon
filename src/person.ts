@@ -1,4 +1,5 @@
 import { bodyScale, clamp, type FullKey, type Joints, type Look } from './model.ts';
+import { armShift, drawBehind, drawFood, drawHeadBack, drawMarkings, drawMuzzle, drawRobotHead, drawSheet, speciesOf } from './species.ts';
 import { dot, line, oval, poly, box, type C, type Point } from './shapes.ts';
 
 // ---------- characters ----------
@@ -21,6 +22,15 @@ export function poseAngles(pose: string, t: number): Limbs {
   if (pose === 'sit') a.drop = 75;
   if (pose === 'jump') { a.lift = Math.abs(Math.sin(t * 5)) * 90; a.armL = a.armR = 2.4; }
   if (pose === 'cheer') a.armL = a.armR = 2.6 + swing * 0.2;
+  if (pose === 'clap') { const s = Math.abs(Math.sin(t * 9)); a.armL = a.armR = 0.9; a.elbowL = a.elbowR = -2.1 - s * 0.45; }
+  if (pose === 'eat') { a.armR = 0.55; a.elbowR = 2.55 + Math.sin(t * 6) * 0.12; a.headY = Math.abs(Math.sin(t * 6)) * 5; }
+  if (pose === 'sleep') { a.drop = 75; a.head = 0.32; a.headY = 14 + Math.sin(t * 1.6) * 4; a.armL = a.armR = 0.15; }
+  if (pose === 'fly') { const s = Math.sin(t * 7); a.armL = a.armR = 1.6 + s * 0.6; a.lift = 110 + Math.sin(t * 2.5) * 24; a.legL = -0.2; a.legR = 0.2; }
+  if (pose === 'swim') { const s = Math.sin(t * 6); a.lean = 0.55; a.armL = 1.6 + s; a.armR = 1.6 - s; a.legL = 0.25 * s; a.legR = -0.25 * s; a.lift = 30 + Math.sin(t * 3) * 14; }
+  if (pose === 'fall') { a.lean = 0.9; a.armL = a.armR = 2.5 + Math.sin(t * 12) * 0.3; a.legL = 0.5; a.legR = 0.2; a.drop = 45; }
+  if (pose === 'spin') a.turn = Math.cos(t * 9);
+  if (pose === 'shake') { const s = Math.sin(t * 30); a.lean = s * 0.07; a.head = -s * 0.1; }
+  if (pose === 'bounce') { a.lift = Math.abs(Math.sin(t * 6)) * 60; a.armL = a.armR = 0.8; }
   if (pose === 'dance') { const s = Math.sin(t * 6); a.armL = 1.6 + s; a.armR = 1.6 - s; a.elbowL = a.elbowR = 0.6; a.legL = Math.max(0, s) * 0.5; a.legR = Math.max(0, -s) * 0.5; a.lean = s * 0.12; a.head = -s * 0.1; a.lift = Math.abs(s) * 18; }
   if (pose === 'gasp') { a.armL = a.armR = 0.9; a.elbowL = a.elbowR = 2.1; a.headY = -6; }
   return a;
@@ -98,12 +108,15 @@ export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 
   const s = skeleton(a, k.pose === 'sit');
   const face = k.pose === 'laugh' ? 'laughing' : k.pose === 'gasp' ? 'surprised' : k.face;
   if (k.pose === 'talk' && !open) open = Math.max(0, Math.sin(t * 14)) * 0.6;
-  const animal = (look.species ?? 'human') !== 'human';
-  const bottom = look.bottom ?? 'pants';
+  const id = look.species ?? 'human', sp = speciesOf(id);
+  const isBird = sp.group === 'bird', isFood = sp.group === 'food', isGhost = id === 'ghost';
+  const thin = isFood || isBird || sp.group === 'insect'; // thin limbs, no clothes on them
+  const limbColour = isBird ? '#f77f00' : sp.group === 'insect' ? shade(look.skin, 0.55) : isFood ? shade(look.skin, 0.7) : look.skin;
+  const bottom = thin ? 'none' : look.bottom ?? 'pants';
   const [sx, sy] = bodyScale(look);
   c.save();
   c.scale(a.turn * sx, sy);
-  c.translate(0, -a.lift + a.drop);
+  c.translate(0, -a.lift + a.drop + (isGhost ? Math.sin(t * 2.5) * 12 - 20 : 0));
 
   const path = (pts: Point[], color: string, width: number) => {
     c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -111,31 +124,56 @@ export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 
   };
   const upper = () => { c.save(); c.translate(0, -140); c.rotate(a.lean); c.translate(0, 140); };
 
-  if (look.outfit === 'hero') { upper(); poly(c, '#d00000', [-55, -268, 55, -268, 115, -60, -115, -60]); c.restore(); }
-  if (animal) { c.strokeStyle = look.skin; c.lineWidth = 24; c.lineCap = 'round'; c.beginPath(); c.moveTo(40, -150); c.quadraticCurveTo(140, -140, 120 + Math.sin(t * 3) * 12, -230); c.stroke(); }
+  upper(); drawBehind(c, sp, look.skin, t); c.restore();
+  if (look.outfit === 'hero' || look.outfit === 'cape') { upper(); poly(c, look.outfit === 'cape' ? '#3b0d0d' : '#d00000', [-55, -268, 55, -268, 115, -60, -115, -60]); c.restore(); }
+  if (sp.tail) { c.strokeStyle = look.skin; c.lineWidth = 24; c.lineCap = 'round'; c.beginPath(); c.moveTo(40, -150); c.quadraticCurveTo(140, -140, 120 + Math.sin(t * 3) * 12, -230); c.stroke(); if (sp.mane) dot(c, 120 + Math.sin(t * 3) * 12, -232, 22, sp.mane); }
+  if (isBird) for (const x of [-26, 0, 26]) poly(c, shade(look.skin, 0.7), [-14, -150, 14, -150, x * 2.4, -62]);
 
-  for (const leg of [s.legL, s.legR]) {
-    path([leg.from, leg.mid, leg.end], bottom === 'pants' ? look.pants : look.skin, bottom === 'pants' ? 36 : 28);
+  if (!isGhost) for (const leg of [s.legL, s.legR]) {
+    const side = leg === s.legL ? -1 : 1;
+    path([leg.from, leg.mid, leg.end], bottom === 'pants' ? look.pants : limbColour, thin ? 18 : bottom === 'pants' ? 36 : 28);
     if (bottom === 'shorts') path([leg.from, [(leg.from[0] + leg.mid[0]) / 2, (leg.from[1] + leg.mid[1]) / 2]], look.pants, 38);
-    drawShoe(c, look, leg.end, leg === s.legL ? -1 : 1);
+    if (isBird) for (const toe of [-24, 0, 24]) line(c, limbColour, 11, leg.end[0], leg.end[1], leg.end[0] + toe + side * 6, leg.end[1] + 18);
+    else drawShoe(c, look, leg.end, side);
   }
 
   upper();
   if (bottom === 'skirt' && look.outfit !== 'dress' && look.outfit !== 'kurta') poly(c, look.pants, [-60, -165, 60, -165, 92, -80, -92, -80]);
-  drawOutfit(c, look);
+  if (bottom === 'dhoti') { poly(c, look.pants, [-62, -168, 62, -168, 80, -52, 8, -52, 0, -120, -8, -52, -80, -52]); line(c, shade(look.pants), 5, -30, -160, -44, -55); line(c, shade(look.pants), 5, 30, -160, 44, -55); }
+  if (isGhost) drawSheet(c, look.skin, t);
+  else if (isFood) drawFood(c, sp, look.skin);
+  else if (isBird) { oval(c, 0, -200, 76, 92, look.skin); oval(c, 0, -185, 48, 66, sp.disc ?? '#ffffff55'); }
+  else if (sp.group === 'insect') {
+    oval(c, 0, -200, 66, 84, look.skin);
+    if (sp.stripes) for (const y of [-215, -180, -145]) line(c, sp.stripes, 16, -50, y, 50, y);
+    if (sp.spots) { line(c, '#212529', 7, 0, -280, 0, -120); for (const [x, y] of [[-34, -235], [34, -235], [-30, -180], [30, -180], [-20, -138], [20, -138]]) dot(c, x, y, 13, '#212529'); }
+  } else drawOutfit(c, look);
 
-  // head, tilting around the neck
-  c.translate(0, -270); c.rotate(a.head); c.scale(look.head ?? 1, look.head ?? 1); c.translate(0, 270 + a.headY);
-  drawHead(c, look, face, t, open, k.pose === 'blink');
+  // head, tilting around the neck (a fruit or vegetable wears its face on its body)
+  if (isFood) c.translate(0, 95 + a.headY * 0.4);
+  else { c.translate(0, -270); c.rotate(a.head); c.scale(look.head ?? 1, look.head ?? 1); c.translate(0, 270 + a.headY); }
+  drawHead(c, look, face, t, open, k.pose === 'sleep' ? 'shut' : k.pose === 'blink');
   c.restore();
 
   for (const [arm, side] of [[s.armL, -1], [s.armR, 1]] as const) {
-    const long = look.outfit !== 'tshirt' && look.outfit !== 'dress';
-    path([arm.from, arm.mid, arm.end], long ? look.shirt : look.skin, long ? 30 : 26);
-    if (!long) path([arm.from, [(arm.from[0] + arm.mid[0]) / 2, (arm.from[1] + arm.mid[1]) / 2]], look.shirt, 32);
-    dot(c, ...arm.end, 20, look.skin);
-    dot(c, arm.end[0] - side * 13, arm.end[1] - 8, 8, look.skin); // thumb
+    const out = armShift(id) * side;
+    const [from, mid, end] = [arm.from, arm.mid, arm.end].map(([x, y]) => [x + out, y] as Point);
+    if (isBird) {
+      c.save(); c.translate(...from); c.rotate(Math.atan2(end[1] - from[1], end[0] - from[0]));
+      const len = Math.max(70, Math.hypot(end[0] - from[0], end[1] - from[1]));
+      oval(c, len / 2, 0, len / 2 + 14, 30, shade(look.skin, 0.82)); c.restore();
+      continue;
+    }
+    if (thin) { path([from, mid, end], limbColour, 16); dot(c, ...end, 17, '#fff'); dot(c, end[0] - side * 11, end[1] - 7, 7, '#fff'); continue; }
+    const long = isGhost || (look.outfit !== 'tshirt' && look.outfit !== 'dress' && look.outfit !== 'sari');
+    const sleeve = isGhost ? look.skin : look.shirt;
+    path([from, mid, end], long ? sleeve : look.skin, long ? 30 : 26);
+    if (!long) path([from, [(from[0] + mid[0]) / 2, (from[1] + mid[1]) / 2]], look.shirt, 32);
+    dot(c, ...end, 20, look.skin);
+    dot(c, end[0] - side * 13, end[1] - 8, 8, look.skin); // thumb
   }
+  if (k.pose === 'sleep') { c.fillStyle = '#5a48d6'; c.font = 'bold 44px system-ui, sans-serif'; c.fillText('z', 80, -400 - ((t * 20) % 30)); c.font = 'bold 30px system-ui, sans-serif'; c.fillText('z', 118, -440 - ((t * 20) % 30)); }
+  if (k.pose === 'eat') dot(c, s.armR.end[0] + armShift(id), s.armR.end[1] - 14, 18, '#e63946');
   c.restore();
 }
 
@@ -151,7 +189,14 @@ function drawOutfit(c: C, look: Look) {
   const main = look.shirt, dark = shade(main);
   const body = (pts: number[]) => { poly(c, main, pts); c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round'; c.stroke(); };
   box(c, -20, -288, 40, 34, shade(look.skin, 0.92), 10); // neck
-  if (look.outfit === 'dress') body([-56, -268, 56, -268, 108, -100, -108, -100]);
+  if (look.outfit === 'sari') {
+    body([-48, -268, 48, -268, 56, -180, 88, -62, -88, -62, -56, -180]);
+    poly(c, shade(main, 0.85), [-52, -200, -30, -268, 30, -268, 56, -238, -20, -150, -58, -140]);
+    line(c, '#ffd60a', 9, -52, -200, 26, -268); line(c, '#ffd60a', 9, -20, -150, 56, -238); line(c, '#ffd60a', 9, -84, -72, 84, -72);
+    return;
+  }
+  if (look.outfit === 'robe') body([-60, -268, 60, -268, 82, -58, -82, -58]);
+  else if (look.outfit === 'dress') body([-56, -268, 56, -268, 108, -100, -108, -100]);
   else if (look.outfit === 'kurta') body([-60, -268, 60, -268, 78, -88, -78, -88]);
   else body([-44, -272, 44, -272, 64, -250, 58, -132, -58, -132, -64, -250]);
   switch (look.outfit) {
@@ -159,6 +204,8 @@ function drawOutfit(c: C, look: Look) {
     case 'tshirt': c.strokeStyle = dark; c.lineWidth = 7; c.beginPath(); c.arc(0, -274, 26, 0.1, Math.PI - 0.1); c.stroke(); break;
     case 'hoodie': c.strokeStyle = dark; c.lineWidth = 16; c.beginPath(); c.arc(0, -275, 40, 0.15, Math.PI - 0.15); c.stroke(); line(c, '#fff', 5, -14, -238, -16, -200); line(c, '#fff', 5, 14, -238, 16, -200); box(c, -36, -185, 72, 34, dark, 14); break;
     case 'dress': box(c, -56, -200, 112, 16, dark, 8); break;
+    case 'robe': line(c, dark, 6, 0, -262, 0, -64); break;
+    case 'cape': poly(c, '#fff', [-24, -272, 24, -272, 0, -228]); poly(c, '#d00000', [-12, -262, 12, -250, 12, -262, -12, -250]); break;
     case 'kurta': line(c, '#ffd60a', 6, 0, -268, 0, -190); for (const y of [-250, -225, -200]) dot(c, 0, y, 5, '#ffd60a'); break;
     case 'suit': poly(c, '#fff', [-28, -272, 28, -272, 0, -192]); poly(c, '#c1121f', [-7, -262, 7, -262, 12, -205, 0, -190, -12, -205]); line(c, dark, 6, -30, -270, -4, -188); line(c, dark, 6, 30, -270, 4, -188); break;
     case 'coat': poly(c, look.pants, [-22, -270, 22, -270, 10, -135, -10, -135]); line(c, '#adb5bd', 5, -24, -268, -12, -135); line(c, '#adb5bd', 5, 24, -268, 12, -135); box(c, 22, -195, 26, 30, '#dee2e6', 4); c.strokeStyle = '#495057'; c.lineWidth = 6; c.beginPath(); c.arc(0, -262, 30, 0.1, Math.PI - 0.1); c.stroke(); break;
@@ -178,29 +225,36 @@ function facePath(c: C, shape: string) {
   else c.ellipse(0, -335, w, h, 0, 0, Math.PI * 2);
 }
 
-function drawHead(c: C, look: Look, face: string, t: number, open: number, blinking: boolean) {
-  const species = look.species ?? 'human', animal = species !== 'human';
+function drawHead(c: C, look: Look, face: string, t: number, open: number, blinking: boolean | 'shut') {
+  const id = look.species ?? 'human', sp = speciesOf(id);
+  const human = sp.group === 'human', plain = sp.group === 'food' || id === 'ghost' || id === 'robot';
   const style = look.hairStyle, hair = look.hair;
   const [w, h] = FACE_SIZE[look.face ?? 'round'] ?? FACE_SIZE.round;
   const top = -335 - h;
-  // behind the face
-  if (style === 'long') box(c, -w - 16, top - 10, (w + 16) * 2, h + 135, hair, 76);
-  if (style === 'afro') dot(c, 0, -365, w + 42, hair);
-  if (style === 'bun') dot(c, 0, top - 16, 36, hair);
-  if (style === 'ponytail') oval(c, w + 14, -318, 30, 76, hair);
-  if (style === 'pigtails') for (const s of [-1, 1]) { oval(c, s * (w + 24), -300, 30, 58, hair); dot(c, s * (w + 6), -345, 13, '#ff006e'); }
+  if (human) {
+    // behind the face
+    if (look.hat === 'hijab') box(c, -w - 24, top - 24, (w + 24) * 2, h * 2 + 75, shade(look.shirt, 0.8), 90);
+    else {
+      if (style === 'long') box(c, -w - 16, top - 10, (w + 16) * 2, h + 135, hair, 76);
+      if (style === 'afro') dot(c, 0, -365, w + 42, hair);
+      if (style === 'bun') dot(c, 0, top - 16, 36, hair);
+      if (style === 'ponytail') oval(c, w + 14, -318, 30, 76, hair);
+      if (style === 'pigtails') for (const s of [-1, 1]) { oval(c, s * (w + 24), -300, 30, 58, hair); dot(c, s * (w + 6), -345, 13, '#ff006e'); }
+      for (const s of [-1, 1]) { dot(c, s * (w - 1), -332, 19, look.skin); dot(c, s * (w + 1), -332, 8, shade(look.skin, 0.85)); }
+    }
+  } else if (!plain) drawHeadBack(c, sp, look.skin, w, top);
 
-  if (species === 'cat') for (const s of [-1, 1]) { poly(c, look.skin, [s * 74, -365, s * 80, top - 45, s * 18, top + 8]); poly(c, '#ffafcc', [s * 64, -385, s * 68, top - 20, s * 34, top + 8]); }
-  if (species === 'bear') for (const s of [-1, 1]) { dot(c, s * 62, top + 14, 34, look.skin); dot(c, s * 62, top + 14, 17, '#ffafcc'); }
-  if (species === 'rabbit') for (const s of [-1, 1]) { oval(c, s * 36, top - 40, 23, 78, look.skin); oval(c, s * 36, top - 40, 10, 56, '#ffafcc'); }
-  if (!animal) for (const s of [-1, 1]) { dot(c, s * (w - 1), -332, 19, look.skin); dot(c, s * (w + 1), -332, 8, shade(look.skin, 0.85)); }
+  if (id === 'robot') drawRobotHead(c, look.skin);
+  else if (!plain) {
+    c.fillStyle = look.skin; facePath(c, look.face ?? 'round'); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
+  }
+  if (sp.ears === 'floppy') for (const s of [-1, 1]) { c.save(); c.translate(s * (w - 4), top + 36); c.rotate(-s * 0.35); oval(c, s * 8, 34, 26, 58, shade(look.skin, 0.65)); c.restore(); }
 
-  c.fillStyle = look.skin; facePath(c, look.face ?? 'round'); c.fill();
-  c.strokeStyle = INK; c.lineWidth = 4; c.stroke();
-  if (species === 'dog') for (const s of [-1, 1]) { c.save(); c.translate(s * (w - 4), top + 36); c.rotate(-s * 0.35); oval(c, s * 8, 34, 26, 58, shade(look.skin, 0.65)); c.restore(); }
-
-  if (!animal) drawHair(c, style, hair, w, top);
-  for (const s of [-1, 1]) oval(c, s * 52, -310, 15, 9, '#ff5d8f44');
+  if (human && look.hat !== 'hijab') drawHair(c, style, hair, w, top);
+  if (look.hat === 'hijab') { c.strokeStyle = shade(look.shirt, 0.8); c.lineWidth = 26; facePath(c, look.face ?? 'round'); c.stroke(); }
+  if (!human) drawMarkings(c, sp, w, top);
+  if (id !== 'robot') for (const s of [-1, 1]) oval(c, s * 52, -310, 15, 9, '#ff5d8f44');
   drawFace(c, look, face, t, open, blinking);
   drawExtras(c, look, w, top);
 }
@@ -217,7 +271,7 @@ function drawHair(c: C, style: string, hair: string, w: number, top: number) {
   c.fill();
 }
 
-function drawFace(c: C, look: Look, face: string, t: number, open: number, blinking: boolean) {
+function drawFace(c: C, look: Look, face: string, t: number, open: number, blinking: boolean | 'shut') {
   const ink = '#2b1b10';
   const curve = (color: string, width: number, x1: number, y1: number, qx: number, qy: number, x2: number, y2: number) => {
     c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(qx, qy, x2, y2); c.stroke();
@@ -225,7 +279,7 @@ function drawFace(c: C, look: Look, face: string, t: number, open: number, blink
   // eyes: width and height of the white
   const [rx, ry] = ({ round: [17, 17], oval: [14, 21], big: [23, 24], small: [11, 11], lashes: [17, 18] } as Record<string, Point>)[look.eyes ?? 'round'];
   const wide = face === 'surprised' ? 1.2 : 1;
-  const blink = blinking ? t % 0.6 > 0.42 : t % 3.2 > 3.05;
+  const blink = blinking === 'shut' || (blinking ? t % 0.6 > 0.42 : t % 3.2 > 3.05);
   for (const s of [-1, 1]) {
     const x = s * 31;
     if (face === 'laughing') curve(ink, 6, x - 14, -340, x, -362, x + 14, -340);
@@ -253,11 +307,9 @@ function drawFace(c: C, look: Look, face: string, t: number, open: number, blink
   }
   if (face === 'crying') for (const s of [-1, 1]) oval(c, s * 36, -318 + ((t * 60) % 30), 7, 11, '#4cc9f0');
 
-  const species = look.species ?? 'human', line2 = shade(look.skin, 0.6);
-  if (species !== 'human') {
-    oval(c, 0, -303, 42, 30, '#ffffffaa');
-    oval(c, 0, -318, 13, 9, species === 'rabbit' ? '#ff5d8f' : '#2b1b10');
-    if (species === 'cat' || species === 'rabbit') for (const s of [-1, 1]) for (const d of [-10, 4]) line(c, INK, 3, s * 40, -305, s * 98, -305 + d);
+  const id = look.species ?? 'human', sp = speciesOf(id), line2 = shade(look.skin, 0.6);
+  if (sp.group !== 'human') {
+    if (drawMuzzle(c, sp, look.skin, open)) return;
   } else {
     const nose = look.nose ?? 'small';
     if (nose === 'small') curve(line2, 5, -6, -317, 0, -311, 6, -317);
@@ -304,6 +356,11 @@ function drawExtras(c: C, look: Look, w: number, top: number) {
   if (look.earrings === 'studs') for (const s of [-1, 1]) dot(c, s * (w + 2), -314, 6, '#ffd60a');
   if (look.earrings === 'hoops') for (const s of [-1, 1]) { c.strokeStyle = '#ffb703'; c.lineWidth = 4; c.beginPath(); c.arc(s * (w + 3), -300, 13, 0, Math.PI * 2); c.stroke(); }
   switch (look.hat) {
+    case 'chef': for (const [color, more] of [['#adb5bd', 4], ['#fff', 0]] as const) { box(c, -52 - more, top - 30 - more, 104 + more * 2, 56 + more * 2, color, 8); for (const x of [-45, 0, 45]) dot(c, x, top - 34, 34 + more, color); } break;
+    case 'helmet': c.strokeStyle = '#cfd8e3'; c.lineWidth = 18; c.beginPath(); c.arc(0, -335, w + 26, 0, Math.PI * 2); c.stroke(); c.fillStyle = '#bde0fe33'; c.fill(); break;
+    case 'hardhat': c.fillStyle = '#ffb703'; c.beginPath(); c.ellipse(0, top + 30, w - 6, 56, 0, Math.PI, 0); c.fill(); box(c, -w - 8, top + 22, (w + 8) * 2, 16, '#f48c06', 8); box(c, -12, top - 30, 24, 56, '#f48c06', 8); break;
+    case 'witch': poly(c, '#3c096c', [-70, top + 24, 70, top + 24, 18, top - 130]); oval(c, 0, top + 24, w + 32, 17, '#240046'); box(c, -55, top, 110, 14, '#ff9e00'); break;
+    case 'turban': c.fillStyle = look.shirt; c.beginPath(); c.ellipse(0, top + 34, w + 8, 74, 0, Math.PI, 0); c.fill(); for (const d of [-36, 0, 36]) line(c, shade(look.shirt), 7, -w + 10, top + 30 + d * 0.2, 0, top - 30 + d); box(c, -w - 6, top + 24, (w + 6) * 2, 18, shade(look.shirt, 0.85), 9); break;
     case 'cap': c.fillStyle = '#1d4ed8'; c.beginPath(); c.ellipse(0, top + 30, w - 4, 46, 0, Math.PI, 0); c.fill(); box(c, -10, top + 22, w + 36, 18, '#1e40af', 9); break;
     case 'hat': oval(c, 0, top + 26, w + 36, 17, '#7f5539'); box(c, -55, top - 36, 110, 62, '#9c6644', 20); box(c, -55, top + 4, 110, 14, '#3d2b1f'); break;
     case 'crown': poly(c, '#ffca3a', [-58, top + 24, -66, top - 40, -30, top - 10, 0, top - 52, 30, top - 10, 66, top - 40, 58, top + 24]); for (const x of [-30, 0, 30]) dot(c, x, top + 8, 6, '#e63946'); break;

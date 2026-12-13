@@ -1,11 +1,12 @@
 /** Carries out actions on a copy of the project, so a failed request changes nothing. */
 import {
-  PARTS, bodyScale, clamp, copyScene, newScene, reorder, sample, setCameraKey, setKey, size, snap, uid,
+  PARTS, THING_POSES, bodyScale, clamp, copyScene, newScene, reorder, sample, setCameraKey, setKey, size, snap, uid,
   type Actor, type Face, type Look, type Part, type Pose, type Project, type Scene, type Transition,
 } from '../model.ts';
 import { CLOTHES, HAIRS, type Character } from '../characters.ts';
 import { COLOURS, type Action } from './actions.ts';
 import { findCharacter } from './words.ts';
+import { SKY, thingName } from '../props.ts';
 
 export interface Speech { sceneId: string; actorId: string; text: string; start: number }
 export interface Outcome {
@@ -15,8 +16,10 @@ export interface Outcome {
 }
 
 const X: Record<string, number> = { left: 0.22, center: 0.5, right: 0.78, off_left: -0.2, off_right: 1.2 };
+/** The nearest thing a chair or a car can do. */
+const AS_THING: Partial<Record<Pose, Pose>> = { turn: 'spin', jump: 'bounce', dance: 'shake' };
 /** How long one repeat of an action takes, in seconds. */
-const BEAT: Partial<Record<Pose, number>> = { jump: 0.63, wave: 0.8, nod: 0.63, laugh: 0.65, walk: 0.8, run: 0.55, dance: 1.05, cheer: 0.8, turn: 2.1, blink: 0.6 };
+const BEAT: Partial<Record<Pose, number>> = { clap: 0.55, eat: 0.8, fly: 0.8, swim: 1.2, spin: 1.26, bounce: 0.52, jump: 0.63, wave: 0.8, nod: 0.63, laugh: 0.65, walk: 0.8, run: 0.55, dance: 1.05, cheer: 0.8, turn: 2.1, blink: 0.6 };
 
 export function applyActions(source: Project, at: { index: number; selected?: string }, actions: Action[], characters: Character[],
   /** How long each spoken line really lasts, when a voice has been made for it. */
@@ -69,9 +72,9 @@ export function applyActions(source: Project, at: { index: number; selected?: st
         break;
       }
       case 'add_prop': {
-        const p = spot(act.at);
-        last = out.selected = place({ kind: 'prop', name: act.prop!, prop: act.prop }, p.x, p.y, scale).id;
-        out.summary.push(`Add ${act.prop}`);
+        const p = spot(act.at), sky = SKY[act.prop!];
+        last = out.selected = place({ kind: 'prop', name: act.prop!, prop: act.prop }, p.x, sky ? Math.max(h * sky, 320 * scale) : p.y, scale).id;
+        out.summary.push(`Add ${thingName(act.prop!)}`);
         break;
       }
       case 'remove': {
@@ -95,11 +98,20 @@ export function applyActions(source: Project, at: { index: number; selected?: st
       }
       case 'animate': {
         const a = find(act.target);
-        if (a.kind !== 'person') throw new Error(`${a.name} cannot ${act.pose}.`);
-        const pose = act.pose as Pose;
+        const person = a.kind === 'person';
+        const pose = person ? (act.pose as Pose) : AS_THING[act.pose as Pose] ?? (act.pose as Pose);
+        if (person ? pose === 'on' : !THING_POSES.includes(pose)) throw new Error(`${a.name} cannot ${act.pose}.`);
         const start = snap(act.start ?? busyUntil.get(a.id) ?? 0);
         const seconds = act.times ? clamp(act.times, 1, 20) * (BEAT[pose] ?? 1) : act.seconds || 2;
         const end = snap(start + seconds);
+        // Switched on stays on, unless a length was asked for.
+        if (pose === 'on' && !act.seconds) {
+          need(start + 2);
+          setKey(a, start, { pose });
+          for (const k of a.keys) if (k.t > start) k.pose = pose;
+          out.summary.push(`${a.name}: on from ${start}s`);
+          break;
+        }
         need(end);
         setKey(a, start, { pose });
         setKey(a, end, { pose: 'stand' });
