@@ -54,7 +54,7 @@ test('a bad step changes nothing', () => {
 
 test('unknown actions and values are rejected', () => {
   assert.equal(validate([{ do: 'format_phone' }]).errors.length, 1);
-  assert.equal(validate([{ do: 'animate', target: 'a', pose: 'fly' }]).errors.length, 1);
+  assert.equal(validate([{ do: 'animate', target: 'a', pose: 'moonwalk' }]).errors.length, 1);
   assert.equal(validate({ do: 'play' }).errors.length, 1);
   assert.equal(validate([{ do: '__proto__' }]).errors.length, 1);
 });
@@ -74,7 +74,7 @@ test('a model answer can build several scenes', () => {
 });
 
 test('the prompt stays small enough for a phone model', () => {
-  const text = systemPrompt(names) + userPrompt('x'.repeat(2000), newProject('x'), 0);
+  const text = systemPrompt(names, 'add a tiger and a farmer on a tractor in the village') + userPrompt('x'.repeat(2000), newProject('x'), 0);
   assert.ok(text.length < 4000, String(text.length));
 });
 
@@ -106,4 +106,29 @@ test('30 common requests work without any model', () => {
     return false;
   });
   assert.deepEqual(failed, []);
+});
+
+test('things can be added, switched on and driven, in English and Telugu', () => {
+  const s = run('village background, add a fan, switch it on, add a car').project;
+  assert.equal(s.scenes[0].background, 'village');
+});
+
+test('switching on stays on, and vehicles travel', () => {
+  let p = run('add a fan, switch the fan on').project;
+  assert.equal(sample(p.scenes[0].actors[0], 5).pose, 'on');
+  p = run('add a car on the left, the car drives to the right').project;
+  const car = p.scenes[0].actors[0];
+  assert.ok(sample(car, 2).x > sample(car, 0).x);
+  for (const request of ['open the door', 'గుడి పెట్టు', 'పల్లె, ఆవు, రైతు', 'the helicopter flies', 'aeroplane flies to the left']) run(request);
+});
+
+test('a longer thing name wins over a shorter word inside it', () => {
+  assert.deepEqual(run('add a police car').project.scenes[0].actors.map((a) => a.name), ['police_car']);
+  const bag = run('add a school bag').project.scenes[0];
+  assert.deepEqual([bag.actors[0].name, bag.background], ['school_bag', newProject('x').scenes[0].background]);
+});
+
+test('people cannot be switched on and things cannot sleep', () => {
+  for (const actions of [[{ do: 'add_character', name: 'Ravi' }, { do: 'animate', target: 'Ravi', pose: 'on' }], [{ do: 'add_prop', prop: 'sofa' }, { do: 'animate', target: 'sofa', pose: 'sleep' }]])
+    assert.throws(() => applyActions(newProject('x'), { index: 0 }, validate(actions).actions, LIBRARY), /cannot/);
 });

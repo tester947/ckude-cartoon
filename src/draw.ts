@@ -4,11 +4,13 @@ import {
 } from './model.ts';
 import { box, dot, line, oval, poly, type C, type Point } from './shapes.ts';
 import { angles, drawPerson, fromSkeleton, skeleton } from './person.ts';
+import { armShift } from './species.ts';
+import { THINGS, wheel, type State } from './props.ts';
 
 export type Mouth = (actorId: string, t: number) => number;
 
-export const PROPS = ['tree', 'ball', 'table', 'car', 'star', 'flower', 'chair', 'house', 'book', 'cup', 'cake', 'bus', 'sign', 'cloud'];
-export const BACKGROUNDS = ['park', 'garden', 'room', 'school', 'beach', 'night', 'city', 'farm', 'snow', 'space', 'plain'];
+export const PROPS = ['tree', 'ball', 'table', 'car', 'star', 'flower', 'chair', 'house', 'book', 'cup', 'cake', 'bus', 'sign', 'cloud', ...Object.keys(THINGS)];
+export const BACKGROUNDS = ['park', 'garden', 'room', 'school', 'beach', 'night', 'city', 'farm', 'snow', 'space', 'village', 'forest', 'underwater', 'hospital', 'kitchen', 'bedroom', 'plain'];
 export const GRAPHICS = ['speech', 'thought', 'caption', 'title', 'heart', 'burst', 'sweat', 'speed', 'question', 'exclaim'];
 export const hasText = (g?: string) => g === 'speech' || g === 'thought' || g === 'caption' || g === 'title';
 /** Captions and titles stay put on screen while the camera moves. */
@@ -82,19 +84,39 @@ export function drawBackground(c: C, id: string, w: number, h: number, fit: Scen
       box(c, 0, 0, w, h, '#10002b'); for (let i = 0; i < 110; i++) dot(c, (i * 131) % w, (i * 211) % h, 2 + (i % 3), '#fff');
       dot(c, w * 0.78, h * 0.2, 110 * u, '#e07a5f'); line(c, '#f2cc8f', 14 * u, w * 0.78 - 160 * u, h * 0.2 + 50 * u, w * 0.78 + 160 * u, h * 0.2 - 50 * u);
       oval(c, w / 2, h + 70 * u, w * 0.86, 340 * u, '#7b7f9e'); break;
+    case 'village':
+      sky('#bde0fe', '#c9a66b'); dot(c, w * 0.8, h * 0.13, 70 * u, '#ffb703');
+      for (const [x, s] of [[0.18, 1], [0.78, 0.82]]) { c.save(); c.translate(w * x, hz + 10 * u); c.scale(u * s, u * s); THINGS.hut.draw(c, { on: false, t: 0, roll: 0 }); c.restore(); }
+      for (const x of [w * 0.47]) { box(c, x - 14 * u, hz - 200 * u, 28 * u, 210 * u, '#7f5539'); dot(c, x, hz - 230 * u, 95 * u, '#38b000'); } break;
+    case 'forest':
+      sky('#a9def9', '#4f772d');
+      for (let i = 0; i < 12; i++) { const x = (i * 211) % w, y = hz - 20 * u + (i % 3) * 28 * u; box(c, x - 14 * u, y - 210 * u, 28 * u, 220 * u, '#6f4518'); dot(c, x, y - 250 * u, 92 * u, ['#2d6a4f', '#38b000', '#40916c'][i % 3]); } break;
+    case 'underwater':
+      box(c, 0, 0, w, h, '#0077b6'); box(c, 0, h * 0.82, w, h * 0.18, '#e9c46a');
+      for (let i = 0; i < 9; i++) { const x = (i * 173) % w; line(c, '#2d8a34', 14 * u, x, h * 0.86, x + 24 * u, h * 0.62); line(c, '#ff758f', 18 * u, x + 60 * u, h * 0.87, x + 60 * u, h * 0.78); }
+      for (let i = 0; i < 34; i++) dot(c, (i * 127) % w, (i * 193) % (h * 0.75), 4 + (i % 4) * 3, '#ffffff55'); break;
+    case 'hospital': case 'kitchen': case 'bedroom': {
+      sky(id === 'hospital' ? '#e0fbfc' : id === 'kitchen' ? '#fff3b0' : '#e2d6f5', id === 'hospital' ? '#ced4da' : '#b08968', h * 0.7);
+      const floor = h * 0.7;
+      if (id === 'hospital') { box(c, w * 0.12, h * 0.16, 170 * u, 170 * u, '#fff', 14); box(c, w * 0.12 + 65 * u, h * 0.16 + 25 * u, 40 * u, 120 * u, '#e63946'); box(c, w * 0.12 + 25 * u, h * 0.16 + 65 * u, 120 * u, 40 * u, '#e63946'); c.save(); c.translate(w * 0.68, floor); c.scale(u, u); THINGS.bed.draw(c, { on: false, t: 0, roll: 0 }); c.restore(); }
+      if (id === 'kitchen') { box(c, 0, floor - 150 * u, w, 150 * u, '#bc6c25'); box(c, 0, floor - 165 * u, w, 22 * u, '#495057'); for (let x = 20 * u; x < w; x += 180 * u) { box(c, x, floor - 130 * u, 150 * u, 115 * u, '#dda15e', 10); box(c, x, h * 0.14, 150 * u, 130 * u, '#dda15e', 10); } }
+      if (id === 'bedroom') { box(c, w * 0.12, h * 0.15, 220 * u, 220 * u, '#fff', 8); box(c, w * 0.12 + 14 * u, h * 0.15 + 14 * u, 192 * u, 192 * u, '#14213d'); dot(c, w * 0.12 + 150 * u, h * 0.15 + 65 * u, 30 * u, '#fefae0'); c.save(); c.translate(w * 0.66, floor); c.scale(u, u); THINGS.bed.draw(c, { on: false, t: 0, roll: 0 }); c.restore(); }
+      break;
+    }
     default:
       sky('#ffffff', '#e9ecef');
   }
 }
 
 // ---------- props and graphics ----------
-export function drawProp(c: C, kind: string) {
+export function drawProp(c: C, kind: string, state: State = { on: false, t: 0, roll: 0 }) {
+  if (THINGS[kind]) return THINGS[kind].draw(c, state);
   switch (kind) {
     case 'tree': box(c, -28, -170, 56, 170, '#7f5539'); dot(c, 0, -260, 130, '#38b000'); dot(c, -80, -200, 75, '#38b000'); dot(c, 80, -200, 75, '#38b000'); break;
     case 'ball': dot(c, 0, -65, 65, '#e63946'); line(c, '#fff', 14, -60, -65, 60, -65); break;
     case 'table': box(c, -150, -170, 300, 34, '#9c6644', 8); box(c, -130, -140, 30, 140, '#7f5539'); box(c, 100, -140, 30, 140, '#7f5539'); break;
     case 'car': box(c, -170, -130, 340, 80, '#1d7ed8', 30); box(c, -90, -200, 180, 90, '#1d7ed8', 40); box(c, -70, -182, 65, 55, '#caf0f8', 8); box(c, 8, -182, 65, 55, '#caf0f8', 8);
-      for (const x of [-100, 100]) { dot(c, x, -45, 45, '#212529'); dot(c, x, -45, 18, '#adb5bd'); } break;
+      for (const x of [-100, 100]) wheel(c, x, -45, 45, state.roll); break;
     case 'star': { const p: number[] = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 40 : 95, a = i * Math.PI / 5 - Math.PI / 2; p.push(Math.cos(a) * r, -95 + Math.sin(a) * r); } poly(c, '#ffca3a', p); break; }
     case 'flower': line(c, '#2d6a4f', 12, 0, 0, 0, -110); for (let i = 0; i < 6; i++) dot(c, Math.cos(i) * 40, -130 + Math.sin(i) * 40, 30, '#ff6b9d'); dot(c, 0, -130, 25, '#ffd60a'); break;
     case 'chair': box(c, -65, -230, 22, 230, '#7f5539', 6); box(c, -65, -110, 140, 24, '#9c6644', 6); box(c, 50, -100, 22, 100, '#7f5539', 6); break;
@@ -103,7 +125,7 @@ export function drawProp(c: C, kind: string) {
     case 'cup': box(c, -45, -110, 90, 110, '#e63946', 14); c.strokeStyle = '#e63946'; c.lineWidth = 14; c.beginPath(); c.arc(52, -60, 28, -1.4, 1.4); c.stroke(); break;
     case 'cake': box(c, -110, -100, 220, 100, '#ffafcc', 14); box(c, -110, -112, 220, 30, '#fff', 14); box(c, -8, -170, 16, 60, '#3a86ff'); oval(c, 0, -188, 11, 19, '#ffb703'); break;
     case 'bus': box(c, -230, -250, 460, 205, '#ffb703', 30); for (let x = -200; x < 170; x += 95) box(c, x, -220, 70, 75, '#caf0f8', 8);
-      for (const x of [-140, 140]) { dot(c, x, -45, 45, '#212529'); dot(c, x, -45, 18, '#adb5bd'); } break;
+      for (const x of [-140, 140]) wheel(c, x, -45, 45, state.roll); break;
     case 'sign': box(c, -12, -150, 24, 150, '#7f5539'); box(c, -120, -260, 240, 120, '#e9c46a', 14); words(c, 'HELLO', 0, -200, 56, '#3d2b1f', 220); break;
     case 'cloud': for (const [x, y, r] of [[-80, -60, 55], [0, -90, 80], [85, -65, 58], [10, -50, 55]]) dot(c, x, y, r, '#fff'); break;
   }
@@ -159,12 +181,25 @@ export function drawActor(c: C, actor: Actor, t: number, open: number) {
     c.scale(k.flip ? -k.scale : k.scale, k.scale);
     if (actor.kind === 'person') drawPerson(c, actor.look!, k, t, open);
     else if (actor.image) {
+      move(c, k.pose, t);
       const img = images.get(actor.image);
       if (img) { const h = 320, w = (img.width / img.height) * h; c.drawImage(img, -w / 2, -h, w, h); }
       else { box(c, -100, -200, 200, 200, '#0006', 12); words(c, 'Missing picture', 0, -100, 30, '#fff', 180); }
-    } else drawProp(c, actor.prop!);
+    } else {
+      // Wheels turn by the distance travelled, so preview and export always match.
+      const roll = ((sample(actor, t).x - actor.keys[0].x) * (k.flip ? -1 : 1)) / (45 * k.scale);
+      move(c, k.pose, t);
+      drawProp(c, actor.prop!, { on: k.pose === 'on', t, roll });
+    }
   }
   c.restore();
+}
+
+/** The simple movements a thing or a picture can make. */
+function move(c: C, pose: string, t: number) {
+  if (pose === 'shake') c.translate(Math.sin(t * 45) * 9, 0);
+  if (pose === 'bounce') c.translate(0, -Math.abs(Math.sin(t * 6)) * 70);
+  if (pose === 'spin') { c.translate(0, -110); c.rotate(t * 5); c.translate(0, 110); }
 }
 
 /** Box around an item in its own space: left, top, right, bottom. */
@@ -177,6 +212,7 @@ export function bounds(a: Actor): [number, number, number, number] {
     return [-100, -100, 100, 100];
   }
   if (a.image) { const img = images.get(a.image); const w = img ? (img.width / img.height) * 320 : 200; return [-w / 2, -320, w / 2, 0]; }
+  if (THINGS[a.prop!]) return THINGS[a.prop!].box;
   if (a.prop === 'tree') return [-160, -390, 160, 10];
   if (a.prop === 'house') return [-180, -370, 180, 10];
   if (a.prop === 'bus') return [-230, -250, 230, 10];
@@ -254,7 +290,8 @@ export type Handle = (typeof HANDLES)[number];
 export function handles(a: Actor, t: number): Record<Handle, Point> {
   const k = sample(a, t), an = angles(k, t), s = skeleton(an, k.pose === 'sit');
   const at = (p: Point) => toStage(a, k, fromSkeleton(a.look!, k, t, p));
-  return { armL: at(s.armL.end), armR: at(s.armR.end), legL: at(s.legL.end), legR: at(s.legR.end), head: at([s.head[0], s.head[1] - 95]) };
+  const out = armShift(a.look!.species), side = ([x, y]: Point, dx: number): Point => [x + dx, y];
+  return { armL: at(side(s.armL.end, -out)), armR: at(side(s.armR.end, out)), legL: at(s.legL.end), legR: at(s.legR.end), head: at([s.head[0], s.head[1] - 95]) };
 }
 
 /** Editor-only marks: selection, joint handles and safe-area guides. They are never exported. */

@@ -1,10 +1,18 @@
 /** What the model is told, and how its answer is read. Kept short so small models cope. */
 import { BACKGROUNDS, PROPS } from '../draw.ts';
-import { FACES, POSES, TRANSITIONS, type Project } from '../model.ts';
+import { mentioned } from './rules.ts';
+import { FACES, POSES, THING_POSES, TRANSITIONS, type Project } from '../model.ts';
 import { SOUNDS } from '../sounds.ts';
 import { LAYER_OPS, LOOK_PARTS, PLACES, STICKERS, TEXTS, validate, type Action } from './actions.ts';
 
-export function systemPrompt(characters: string[]): string {
+const COMMON = ['Arjun', 'Anu', 'Ravi', 'Meena', 'Dada', 'Dadi', 'King', 'Princess', 'Mimi Cat', 'Bruno Dog', 'Bunny', 'Lion', 'Elephant', 'Monkey', 'Parrot'];
+const COMMON_PROPS = ['tree', 'ball', 'table', 'chair', 'house', 'car', 'bus', 'flower', 'book', 'door', 'bed', 'sun'];
+
+/** Hundreds of names would swamp a small model, so it is told the likely ones and those asked for. */
+export function systemPrompt(characters: string[], request = ''): string {
+  const asked = mentioned(request, characters);
+  const people = [...new Set([...asked.characters, ...COMMON.filter((n) => characters.includes(n))])].slice(0, 30);
+  const props = [...new Set([...asked.props, ...COMMON_PROPS])].filter((k) => PROPS.includes(k)).slice(0, 24);
   return `You control a cartoon editor. The user writes in English or Telugu.
 Reply with ONLY a JSON array of actions. No other words. Field "do" names the action.
 add_character {name, at?}
@@ -22,10 +30,10 @@ remove {target}  resize {target, by}  flip {target}  layer {target, op}
 customize {target, part, value}
 sticker {kind, target?}  sound {name}  shake {on}
 preview {}  export {}
-name: ${characters.join(', ')}
-prop: ${PROPS.join(', ')}
+name: ${people.join(', ')} (many more exist: use the English name, e.g. Tiger, Farmer, Tomato)
+prop: ${props.join(', ')}
 background: ${BACKGROUNDS.join(', ')}
-pose: ${POSES.join(', ')}
+pose: ${POSES.join(', ')} (things can only: ${THING_POSES.join(', ')})
 face: ${FACES.join(', ')}
 at/to: ${PLACES.join(', ')}
 text kind: ${TEXTS.join(', ')}; sticker kind: ${STICKERS.join(', ')}; transition: ${TRANSITIONS.join(', ')}
