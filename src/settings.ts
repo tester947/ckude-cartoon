@@ -5,17 +5,76 @@ import { account, onPhone, type Account } from './account.ts';
 import { DELETE_ACCOUNT_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from './config.ts';
 import { localAi } from './ai/engine.ts';
 import { wipeStore } from './store.ts';
-import { button, h, onBack, root, sheet } from './ui.ts';
+import { button, h, onBack, pickFile, root, row, sheet } from './ui.ts';
+import { clearProfile, filled, loadProfile, saveProfile, validEmail, type Profile } from './profile.ts';
 
 const openPage = (url: string) => { window.open(url, '_blank'); };
+
+/** A square, small copy of the chosen picture, as text so it can be kept with the profile. */
+async function squarePhoto(file: File): Promise<string> {
+  const picture = await createImageBitmap(file);
+  const side = Math.min(picture.width, picture.height);
+  const c = h('canvas', { width: 256, height: 256 });
+  c.getContext('2d')!.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 256, 256);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+/** The picture, or the first letter of the name when there is none. */
+export function avatar(p: Profile) {
+  return p.photo
+    ? h('img', { className: 'avatar', src: p.photo, alt: 'Profile picture', referrerPolicy: 'no-referrer' })
+    : h('span', { className: 'avatar' }, p.name.trim().charAt(0).toUpperCase() || '👤');
+}
+
+function profileForm() {
+  const box = h('div', { className: 'group' });
+  let p = loadProfile();
+  const show = () => {
+    const name = h('input', { value: p.name, maxLength: 40, placeholder: 'Your name', ariaLabel: 'Name', autocomplete: 'name' });
+    const email = h('input', { type: 'email', value: p.email, maxLength: 80, placeholder: 'you@example.com', ariaLabel: 'Email', autocomplete: 'email' });
+    const note = h('p', {}, 'Saved on this phone only.');
+    const typed = () => { p = { ...p, name: name.value.trim(), email: email.value.trim() }; };
+    const picture = avatar(p);
+    const change = () => pickFile('image/*', async (f) => {
+      typed();
+      try { p = { ...p, photo: await squarePhoto(f) }; } catch { return alert('This picture could not be read.'); }
+      if (!saveProfile(p)) return alert('Could not save. Check the free space on your phone.');
+      show();
+    });
+    box.replaceChildren(
+      h('div', { className: 'who' }, picture, row(button(p.photo ? 'Change picture' : 'Add picture', change),
+        ...(p.photo ? [button('Remove picture', () => { typed(); p = { ...p, photo: '' }; saveProfile(p); show(); })] : []))),
+      h('label', {}, 'Name', name), h('label', {}, 'Email', email),
+      button('Save profile', () => {
+        typed();
+        if (!validEmail(p.email)) return alert('Please check the email address.');
+        if (!saveProfile(p)) return alert('Could not save. Check the free space on your phone.');
+        show(); box.querySelector('p')!.textContent = 'Profile saved.';
+      }, 'primary big'),
+      note);
+  };
+  show();
+  return {
+    box,
+    /** Uses a Google account's details for anything not filled in yet. */
+    offer(from: Partial<Profile>) {
+      const next = filled(p, from);
+      if (JSON.stringify(next) === JSON.stringify(p)) return;
+      p = next; saveProfile(p); show();
+    },
+    clear() { clearProfile(); p = loadProfile(); show(); },
+  };
+}
 
 export async function settings(back: () => void) {
   const leave = () => { release(); back(); };
   const release = onBack(leave);
   const who = h('div', { className: 'group' }, h('p', {}, 'Checking…'));
   const about = h('p', {}, `Version ${version}`);
+  const profile = profileForm();
   root.replaceChildren(h('div', { className: 'home settings' },
     h('header', {}, button('‹', leave, 'icon', 'Back'), h('h1', {}, 'Settings')),
+    h('h3', {}, 'My profile'), profile.box,
     h('h3', {}, 'Account'), who,
     h('h3', {}, 'Legal'),
     h('div', { className: 'group' },
@@ -43,6 +102,7 @@ export async function settings(back: () => void) {
       who.replaceChildren(h('p', {}, 'Signing in is optional. It shares your name and email address with this app.'),
         button('Sign in with Google', run(() => account.signIn()), 'primary big'));
     } else {
+      profile.offer(state.user);
       who.replaceChildren(h('strong', {}, state.user.name || 'Signed in'), h('p', {}, state.user.email),
         button('Sign out', run(() => account.signOut()), 'big'),
         button('Delete account', () => confirmDelete(state.user!.email, show), 'big danger'));

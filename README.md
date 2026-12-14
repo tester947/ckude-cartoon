@@ -68,3 +68,9 @@ The Character Studio's **Move** step lets you drag the eyes, nose and lips, or p
 ## Publishing
 
 Pages: https://tester947.github.io/ckude-cartoon/ · Guide: [docs/PLAY_STORE.md](docs/PLAY_STORE.md) · Store text and images: [release/](release/)
+
+## Face, voice and profile
+
+- **Face** (bottom bar of the animation screen): drag or use arrows to move and resize a character's eyes, nose and lips, for the whole video or animated to the time on the slider.
+- **Sound:** open a recording or imported sound and pick Child, Young, Old age, Deep or Robot, or slide the pitch. The length stays the same.
+- **Settings › My profile:** name, email and picture, kept on the phone.

@@ -63,11 +63,16 @@ export function adjustFace(look: Look, part: Feature, by: Partial<Adjust>): Look
   };
   return { ...look, adjust: { ...look.adjust, [part]: next } };
 }
+/** A character's face with a moment's movement added. */
+export const posedLook = (look: Look, moves: Look['adjust'] = {}): Look =>
+  (Object.entries(moves) as [Feature, Adjust][]).reduce((l, [part, by]) => adjustFace(l, part, by), look);
 /** Sideways and up-down size of a body. */
 export const bodyScale = (look?: Look): [number, number] => [(look?.build ?? 1) * (look?.height ?? 1), look?.height ?? 1];
 export interface Key {
   t: number; x: number; y: number; scale: number; rot: number; pose: Pose; flip: boolean;
   face?: Face; joints?: Joints; ease?: Ease;
+  /** Eye, nose and lip movement at this moment, on top of the character's own face. */
+  adjust?: Look['adjust'];
 }
 export type FullKey = Required<Key>;
 export interface Actor {
@@ -77,6 +82,8 @@ export interface Actor {
 }
 export interface Clip {
   id: string; media: string; name: string; track: 'voice' | 'music' | 'effect'; actorId: string;
+  /** Voice changer: a preset name and extra pitch in semitones. */
+  voice?: string; pitch?: number;
   start: number; offset: number; duration: number; gain: number; fade: number; muted: boolean; lipSync: boolean;
 }
 export interface CamKey { t: number; x: number; y: number; zoom: number }
@@ -142,7 +149,7 @@ export function sceneAt(p: Project, T: number): { index: number; t: number } {
   return { index, t: Math.min(t, p.scenes[index].duration) };
 }
 
-const full = (k: Key, t: number): FullKey => ({ ...k, t, face: k.face ?? 'neutral', joints: { ...noJoints(), ...k.joints }, ease: k.ease ?? 'linear' });
+const full = (k: Key, t: number): FullKey => ({ ...k, t, face: k.face ?? 'neutral', joints: { ...noJoints(), ...k.joints }, ease: k.ease ?? 'linear', adjust: k.adjust ?? {} });
 const smooth = (f: number) => f * f * (3 - 2 * f);
 
 /** Position, size, angle and limbs move between keys; pose, face and facing change at the key. */
@@ -157,7 +164,13 @@ export function sample(actor: Actor, t: number): FullKey {
   const mix = (p: number, q: number) => p + (q - p) * f;
   const joints = noJoints();
   for (const j of Object.keys(joints) as (keyof Joints)[]) joints[j] = mix(a.joints[j], b.joints[j]);
-  return { ...a, x: mix(a.x, b.x), y: mix(a.y, b.y), scale: mix(a.scale, b.scale), rot: mix(a.rot, b.rot), joints };
+  const adjust: NonNullable<Look['adjust']> = {};
+  for (const part of ['eyes', 'nose', 'mouth'] as const) {
+    if (!a.adjust[part] && !b.adjust[part]) continue;
+    const p = adjustOf({ adjust: a.adjust } as Look, part), q = adjustOf({ adjust: b.adjust } as Look, part);
+    adjust[part] = { x: mix(p.x, q.x), y: mix(p.y, q.y), size: mix(p.size, q.size), gap: mix(p.gap, q.gap) };
+  }
+  return { ...a, x: mix(a.x, b.x), y: mix(a.y, b.y), scale: mix(a.scale, b.scale), rot: mix(a.rot, b.rot), joints, adjust };
 }
 
 /** Adds or updates the key at time t. */

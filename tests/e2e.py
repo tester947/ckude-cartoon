@@ -22,6 +22,13 @@ with sync_playwright() as p:
     for link, file in [('Privacy Policy', 'privacy'), ('Terms and Conditions', 'terms'), ('Delete account on the web', 'delete-account')]:
         with ctx.expect_page() as popup: b(link).click()
         popup.value.wait_for_url(f'**/{file}.html'); popup.value.close()
+    # Profile: name, email and picture, kept after leaving.
+    png = out / 'me.png'; page.screenshot(path=str(png))
+    page.get_by_label('Name').fill('Asha'); page.get_by_label('Email').fill('asha@example.com'); b('Save profile').click()
+    with page.expect_file_chooser() as chooser: b('Add picture').click()
+    chooser.value.set_files(str(png)); b('Change picture').wait_for(); shot('profile')
+    b('Back').click(); b('My profile').locator('img').wait_for(); b('Settings').click()
+    assert page.get_by_label('Name').input_value() == 'Asha'
     b('Back').click()
 
     # Character studio: search, create step by step, change a ready-made one.
@@ -63,6 +70,17 @@ with sync_playwright() as p:
     b('Undo').click(); b('Redo').click(); slider.fill('0'); shot('short')
     b('Sound').click(); b('● Record voice').click(); page.wait_for_timeout(1500); b('■ Stop recording').click()
     page.locator('.marks .voice').wait_for()
+    for voice in ['Child', 'Young', 'Old age', 'Deep', 'Robot', 'Child']: b(voice).click()
+    b('▶ Listen').click(); page.wait_for_timeout(300); b('■ Stop').click(); shot('voice')
+    # Face page: move features on the animation screen, for the whole video and over time.
+    b('Face').click(); close = page.get_by_label('Face close-up'); close.wait_for()
+    b('Lips').click(); b('Down').click(); b('Eyes').click(); b('Bigger').click()
+    box = close.bounding_box()
+    page.mouse.move(box['x'] + box['width'] / 2 - 25, box['y'] + box['height'] / 2 - 10); page.mouse.down()
+    page.mouse.move(box['x'] + box['width'] / 2 - 10, box['y'] + box['height'] / 2 - 10, steps=5); page.mouse.up()
+    slider.fill('2'); slider.dispatch_event('change'); page.get_by_role('button', name='Animate at 2.0s').click(); b('Right').click(); b('Right').click()
+    assert page.locator('.marks .key').count() >= 2, 'face movement made a keyframe'
+    shot('face'); b('Reset all').click(); b('Undo').click(); slider.fill('0')
     b('Scene').click(); page.locator('.panel .thumb', has_text='school').click(); b('This scene').click(); page.get_by_label('Seconds').select_option('5')
     # Things: search, switch on, and drive across.
     b('Add').click(); b('Things').click(); b('Tech').click(); page.locator('.panel .thumb', has_text='television').click()
