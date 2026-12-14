@@ -1,16 +1,9 @@
-import { FEATURE_CENTRE, PARTS, adjustFace, adjustOf, bodyScale, type Adjust, type Face, type Feature, type Look, type Part, type Pose, noJoints } from './model.ts';
-import { drawPerson, headPoint } from './person.ts';
+import { PARTS, adjustFace, type Face, type Feature, type Look, type Part, type Pose, noJoints } from './model.ts';
+import { drawPerson } from './person.ts';
+import { faceButtons, faceTouch, movable, placing } from './face.ts';
 import { CATEGORIES, CLOTHES, FURS, HAIRS, LIBRARY, SKINS, deleteCharacter, favourites, myCharacters, randomLook, saveCharacter, search, toggleFavourite, type Character } from './characters.ts';
 import { button, chips, h, onBack, root, row, sheet } from './ui.ts';
 import { shareVideo } from './video.ts';
-
-/** Where the character sits on a canvas: its feet point and drawing size. */
-function placing(w: number, ht: number, look: Look, view: 'full' | 'head') {
-  const [, sy] = bodyScale(look);
-  if (view === 'full') { const s = Math.min(w / 330, ht / 580); return { x: w / 2, y: ht - 40 * s, s }; }
-  const s = Math.min(w / 250, ht / 250);
-  return { x: w / 2, y: ht / 2 + (270 + 72 * (look.head ?? 1)) * sy * s, s };
-}
 
 /** Draws a character to fill a canvas, either the whole body or a close view of the head. */
 export function portrait(canvas: HTMLCanvasElement, look: Look, view: 'full' | 'head' = 'full', face: Face = 'neutral', pose: Pose = 'stand', t = 0, flip = false) {
@@ -143,21 +136,14 @@ export function characterEditor(source: Character | null, done: (saved: Characte
     return h('label', {}, title, r);
   }
   const animal = () => (look.species ?? 'human') !== 'human';
-  const NAMES: Record<Feature, string> = { eyes: 'Eyes', nose: 'Nose', mouth: 'Lips' };
-  // Animals, fruits and the like have no separate nose to move.
-  const movable = (): Feature[] => (animal() ? ['eyes', 'mouth'] : ['eyes', 'nose', 'mouth']);
-  const nudge = (by: Partial<Adjust>) => change(adjustFace(look, part, by));
   const movePage = () => {
-    if (!movable().includes(part)) part = 'eyes';
-    const arrow = (icon: string, name: string, by: Partial<Adjust>) => button(icon, () => nudge(by), 'icon', name);
-    const small = (text: string, name: string, by: Partial<Adjust>) => button(text, () => nudge(by), 'icon', name);
+    if (!movable(look).includes(part)) part = 'eyes';
     return [
-      chips(movable().map((f) => [f, NAMES[f]] as const), part, (v) => { part = v; render(); }),
-      row(small('◀', 'Left', { x: -3 }), small('▲', 'Up', { y: -3 }), small('▼', 'Down', { y: 3 }), small('▶', 'Right', { x: 3 }),
-        small('➖', 'Smaller', { size: 1 / 1.08 }), small('➕', 'Bigger', { size: 1.08 })),
-      row(...(part === 'eyes' ? [button('Closer', () => nudge({ gap: -3 })), button('Apart', () => nudge({ gap: 3 }))] : []),
-        button('Reset', () => { const { [part]: _, ...rest } = look.adjust ?? {}; change({ adjust: rest }); }, '', `Reset ${NAMES[part].toLowerCase()}`),
-        button('Reset all', () => change({ adjust: undefined }))),
+      ...faceButtons(look, {
+        part, pick: (f) => { part = f; render(); },
+        nudge: (by) => change(adjustFace(look, part, by)),
+        reset: (f) => { if (!f) return change({ adjust: undefined }); const { [f]: _, ...rest } = look.adjust ?? {}; change({ adjust: rest }); },
+      }),
       h('p', {}, 'Drag the eyes, nose or lips on the picture. Pinch with two fingers to resize.'),
     ];
   };
@@ -202,49 +188,14 @@ export function characterEditor(source: Character | null, done: (saved: Characte
   }
 
   // ----- moving features with fingers -----
-  const fingers = new Map<number, [number, number]>();
   let before = ''; // the look when this touch began, for a single undo step
-  /** A pointer position in the units the face is drawn in. */
-  const onCanvas = (e: PointerEvent): [number, number] => {
-    const r = preview.getBoundingClientRect(), k = Math.min(r.width / preview.width, r.height / preview.height);
-    return [(e.clientX - r.left - (r.width - preview.width * k) / 2) / k, (e.clientY - r.top - (r.height - preview.height * k) / 2) / k];
-  };
-  /** Where a point of the face is shown, and how big one of its units is. */
-  const shownAt = (point: [number, number]) => {
-    const at = placing(preview.width, preview.height, look, view), [sx, sy] = bodyScale(look);
-    const [bx, by] = headPoint(look, point);
-    return [at.x + at.s * sx * (flip ? -bx : bx), at.y + at.s * sy * by] as [number, number];
-  };
-  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-  preview.onpointerdown = (e) => {
-    if (step !== 'Move') return;
-    preview.setPointerCapture(e.pointerId);
-    if (!fingers.size) before = JSON.stringify(look);
-    const p = onCanvas(e);
-    fingers.set(e.pointerId, p);
-    if (fingers.size > 1) return;
-    // The nearest feature to the finger is the one that moves.
-    const distance = (f: Feature) => {
-      const a = adjustOf(look, f), [x, y] = FEATURE_CENTRE[f];
-      const spots: [number, number][] = f === 'eyes' ? [-1, 1].map((s) => [s * (31 + a.gap) + a.x, y + a.y]) : [[x + a.x, y + a.y]];
-      return Math.min(...spots.map((spot) => { const q = shownAt(spot); return Math.hypot(q[0] - p[0], q[1] - p[1]); }));
-    };
-    part = movable().reduce((best, f) => (distance(f) < distance(best) ? f : best));
-    render();
-  };
-  preview.onpointermove = (e) => {
-    const was = fingers.get(e.pointerId);
-    if (!was) return;
-    const now = onCanvas(e), apart = fingers.size === 2 ? spread() : 0;
-    fingers.set(e.pointerId, now);
-    if (fingers.size === 2) { if (apart > 0) look = adjustFace(look, part, { size: spread() / apart }); return; }
-    const o = shownAt([0, 0]), u = shownAt([1, 1]);
-    look = adjustFace(look, part, { x: (now[0] - was[0]) / (u[0] - o[0]), y: (now[1] - was[1]) / (u[1] - o[1]) });
-  };
-  preview.onpointerup = preview.onpointercancel = (e) => {
-    if (!fingers.delete(e.pointerId) || fingers.size) return;
-    if (before !== JSON.stringify(look)) { past.push(before); future.length = 0; render(); }
-  };
+  faceTouch(preview, {
+    active: () => step === 'Move', look: () => look, view: () => view, flip: () => flip, part: () => part,
+    pick: (f) => { part = f; render(); },
+    begin: () => { before = JSON.stringify(look); },
+    nudge: (by) => { look = adjustFace(look, part, by); },
+    end: () => { if (before !== JSON.stringify(look)) { past.push(before); future.length = 0; render(); } },
+  });
 
   const tryOn = h('select', { ariaLabel: 'Try an expression or action' },
     ...['neutral', 'happy', 'sad', 'angry', 'surprised', 'laughing', 'talk', 'wave', 'walk', 'cheer'].map((v) => h('option', { value: v }, label(v))));

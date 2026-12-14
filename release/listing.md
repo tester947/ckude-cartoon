@@ -28,6 +28,8 @@ BUILD YOUR SCENES
 BRING IT TO LIFE
 • Poses and actions such as walk, wave, dance and jump
 • Record your voice, add sounds and music
+• Change a voice to child, young, old, deep or robot
+• Animate the eyes, nose and lips
 • Camera zoom and scene transitions
 
 SHARE

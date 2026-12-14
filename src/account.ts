@@ -1,7 +1,7 @@
 /** Google sign-in through Firebase. It lives in the Android app; signing in is optional. */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
-export interface Account { configured: boolean; user?: { name: string; email: string } }
+export interface Account { configured: boolean; user?: { name: string; email: string; photo?: string } }
 interface Plugin {
   status(): Promise<Account>;
   signIn(): Promise<Account>;

@@ -44,6 +44,7 @@ class GoogleAccountPlugin : Plugin() {
             val account = JSObject()
             account.put("name", user.displayName ?: "")
             account.put("email", user.email ?: "")
+            account.put("photo", user.photoUrl?.toString() ?: "")
             result.put("user", account)
         }
         return result

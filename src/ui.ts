@@ -21,9 +21,12 @@ export function chips<T extends string>(options: readonly (readonly [T, string])
 }
 /** Options that are rarely needed stay folded away. Remembers whether it was open. */
 const unfolded = new Set<string>();
-export function more(title: string, ...kids: HTMLElement[]) {
-  const d = h('details', { open: unfolded.has(title) }, h('summary', {}, title), ...kids);
-  d.ontoggle = () => { if (d.open) unfolded.add(title); else unfolded.delete(title); };
+export const unfold = (key: string) => { unfolded.add(key); };
+export function more(title: string, ...kids: (HTMLElement | string)[]) {
+  // A last plain string names the section, for titles that change while it is open.
+  const key = typeof kids[kids.length - 1] === 'string' ? (kids.pop() as string) : title;
+  const d = h('details', { open: unfolded.has(key) }, h('summary', {}, title), ...kids);
+  d.ontoggle = () => { if (d.open) unfolded.add(key); else unfolded.delete(key); };
   return d;
 }
 

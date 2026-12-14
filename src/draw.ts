@@ -1,6 +1,7 @@
 import {
   bodyScale, sample, sampleCamera, sceneAt, size, visibleAt, TRANSITION_SECONDS,
   type Actor, type FullKey, type Project, type Scene,
+  posedLook,
 } from './model.ts';
 import { box, dot, line, oval, poly, type C, type Point } from './shapes.ts';
 import { angles, drawPerson, fromSkeleton, skeleton } from './person.ts';
@@ -179,7 +180,7 @@ export function drawActor(c: C, actor: Actor, t: number, open: number) {
   if (actor.kind === 'graphic') { c.scale(k.scale, k.scale); drawGraphic(c, actor, k.flip); }
   else {
     c.scale(k.flip ? -k.scale : k.scale, k.scale);
-    if (actor.kind === 'person') drawPerson(c, actor.look!, k, t, open);
+    if (actor.kind === 'person') drawPerson(c, posedLook(actor.look!, k.adjust), k, t, open);
     else if (actor.image) {
       move(c, k.pose, t);
       const img = images.get(actor.image);

@@ -1,14 +1,16 @@
 import {
   EASES, FACES, History, POSES, THING_POSES, TRANSITIONS, clamp, copyScene, newClip, newScene, noJoints, reorder, sample,
   sampleCamera, sceneAt, sceneStart, setCameraKey, setKey, size, snap, totalDuration, uid,
-  type Actor, type Clip, type Project,
+  adjustFace, posedLook, type Actor, type Clip, type Feature, type Look, type Project,
 } from './model.ts';
 import {
   BACKGROUNDS, GRAPHICS, HANDLES, PROPS, bounds, cameraFor, drawActor, drawBackground, drawGuides, handles, hasText, hit, images,
   onScreen, renderAt, renderScene, toLocal, toWorld, type Handle,
 } from './draw.ts';
 import { reach, toSkeleton } from './person.ts';
-import { audio, decode, mouths, playSound, prepare, soundFor, startRecording } from './audio.ts';
+import { audio, decode, listen, mouths, playSound, prepare, soundFor, startRecording, stopListening } from './audio.ts';
+import { VOICES, type VoiceId } from './voice.ts';
+import { faceButtons, faceTouch, movable } from './face.ts';
 import { SOUNDS } from './sounds.ts';
 import { saveMedia, saveProject } from './store.ts';
 import { exportVideo, shareVideo } from './video.ts';
@@ -18,10 +20,10 @@ import { armShift } from './species.ts';
 import { GROUPS, SKY, findThings, thingName } from './props.ts';
 import { assistant } from './ai/assistant.ts';
 import { unloadModel } from './ai/engine.ts';
-import { button, chips, h, more, onBack, orient, pickFile, root, row, tile } from './ui.ts';
+import { button, chips, h, more, onBack, orient, pickFile, root, row, tile, unfold } from './ui.ts';
 
 // ---------- the video editor ----------
-const SECTIONS = [['add', '➕', 'Add'], ['edit', '✏️', 'Edit'], ['sound', '🎵', 'Sound'], ['camera', '🎥', 'Camera'], ['scene', '🎬', 'Scene']] as const;
+const SECTIONS = [['add', '➕', 'Add'], ['edit', '✏️', 'Edit'], ['face', '🙂', 'Face'], ['sound', '🎵', 'Sound'], ['camera', '🎥', 'Camera'], ['scene', '🎬', 'Scene']] as const;
 type Section = (typeof SECTIONS)[number][0];
 
 export function editor(start: Project, exit: () => void) {
@@ -43,6 +45,8 @@ export function editor(start: Project, exit: () => void) {
   let safe = false;
   let joints = false;
   const history = new History();
+  let feature: Feature = 'eyes'; // what the face controls are moving
+  let timed = false; // face changes: from the whole video, or animated to the current time
 
   const canvas = h('canvas', { id: 'stage' });
   const ctx = canvas.getContext('2d')!;
@@ -54,11 +58,14 @@ export function editor(start: Project, exit: () => void) {
   const clock = h('span', { className: 'clock' });
   const saved = h('span', { className: 'saved grow' });
   const playButton = button('▶', () => (playing ? stop() : play()), 'primary', 'Play');
+  // A close view of the chosen character's face, over the picture while the Face page is open.
+  const closeUp = h('canvas', { className: 'closeup', width: 400, height: 400, ariaLabel: 'Face close-up', hidden: true });
 
   const scene = () => project.scenes[index];
   const actor = () => scene().actors.find((a) => a.id === selected);
   const draw = () => {
     if (busy) return;
+    drawFaceView();
     if (playing) { if (loop) renderScene(ctx, project, scene(), time, mouths(scene())); else renderAt(ctx, project, sceneStart(project, index) + time, mouths); return; }
     renderScene(ctx, project, scene(), time, mouths(scene()));
     drawGuides(ctx, project, scene(), time, { selected, joints: joints && section === 'edit' && editing === 'adjust', safe });
@@ -129,6 +136,7 @@ export function editor(start: Project, exit: () => void) {
     let stopSound = playSound(project, from, audio().destination, end);
     let frame = 0;
     playing = () => { cancelAnimationFrame(frame); stopSound(); };
+    stopListening(); closeUp.hidden = true;
     playButton.textContent = '■';
     const step = () => {
       let T = from + audio().currentTime - began;
@@ -183,6 +191,7 @@ export function editor(start: Project, exit: () => void) {
   canvas.onpointerdown = (e) => {
     if (busy || recording) return;
     if (playing) return stop();
+    stopListening();
     const at = point(e);
     if (!pointers.size) {
       moved = false; handle = null;
@@ -196,7 +205,7 @@ export function editor(start: Project, exit: () => void) {
       if (!handle && section !== 'camera') {
         selected = hit(project, scene(), time, at.x, at.y)?.id;
         // Touching something opens its choices; the sound page stays so you can pick who speaks.
-        if (selected && section !== 'sound') section = 'edit';
+        if (selected && section !== 'sound' && section !== 'face') section = 'edit';
       }
     }
     pointers.set(e.pointerId, at);
@@ -288,6 +297,62 @@ export function editor(start: Project, exit: () => void) {
     return field(label, input);
   }
 
+  // ----- face: move eyes, nose and lips -----
+  function drawFaceView() {
+    const a = actor();
+    closeUp.hidden = !(section === 'face' && a?.kind === 'person' && !playing);
+    if (closeUp.hidden) return;
+    const k = sample(a!, time);
+    portrait(closeUp, posedLook(a!.look!, k.adjust), 'head', k.face);
+  }
+  /** The same character everywhere in the video: same name and same looks. */
+  function everyCopy(a: Actor, look: Look) {
+    const before = JSON.stringify(a.look), name = a.name;
+    for (const s of project.scenes) for (const x of s.actors) if (x.kind === 'person' && x.name === name && JSON.stringify(x.look) === before) x.look = structuredClone(look);
+  }
+  /** Changes the chosen face without recording an undo step; callers do that. */
+  function moveFace(by: Parameters<typeof adjustFace>[2]) {
+    const a = actor()!;
+    if (timed) setKey(a, time, { adjust: adjustFace({ adjust: sample(a, time).adjust } as Look, feature, by).adjust });
+    else everyCopy(a, adjustFace(a.look!, feature, by));
+  }
+  function resetFace(part?: Feature) {
+    edit(() => {
+      const a = actor()!;
+      const without = (moves: Look['adjust']) => { if (!part) return undefined; const { [part]: _, ...rest } = moves ?? {}; return rest; };
+      if (timed) setKey(a, time, { adjust: without(sample(a, time).adjust) ?? {} });
+      else {
+        for (const k of a.keys) if (k.adjust) k.adjust = without(k.adjust) ?? {};
+        everyCopy(a, { ...a.look!, adjust: without(a.look!.adjust) });
+      }
+    });
+  }
+  let touched = '';
+  faceTouch(closeUp, {
+    active: () => !closeUp.hidden && !actor()?.locked, view: () => 'head', flip: () => false, part: () => feature,
+    look: () => posedLook(actor()!.look!, sample(actor()!, time).adjust),
+    pick: (f) => { feature = f; renderPanel(); },
+    begin: () => { touched = JSON.stringify(project); },
+    nudge: (by) => { moveFace(by); drawFaceView(); },
+    end: () => {
+      if (touched === JSON.stringify(project)) return;
+      history.push(JSON.parse(touched)); save(); refresh();
+    },
+  });
+  function facePanel() {
+    const people = scene().actors.filter((a) => a.kind === 'person');
+    if (!people.length) return [h('p', {}, 'Add a character first, using Add.')];
+    const a = actor()!;
+    const out: HTMLElement[] = [];
+    if (people.length > 1) out.push(chips(people.map((p) => [p.id, p.name] as const), a.id, (id) => { selected = id; refresh(); }));
+    if (a.locked) return [...out, h('p', {}, 'This character is locked. Unlock it under Edit › Layers.')];
+    if (!movable(a.look!).includes(feature)) feature = 'eyes';
+    const [features, ...buttons] = faceButtons(a.look!, { part: feature, pick: (f) => { feature = f; renderPanel(); }, nudge: (by) => edit(() => moveFace(by)), reset: resetFace });
+    const when = chips([['all', 'Whole video'], ['now', `Animate at ${time.toFixed(1)}s`]], timed ? 'now' : 'all', (v) => { timed = v === 'now'; renderPanel(); });
+    return [...out, when, features, ...buttons,
+      h('p', {}, timed ? 'The face moves smoothly to this by the time shown. Move the time slider, then change it again.' : 'Drag on the face above, or use the arrows.')];
+  }
+
   // ----- sound -----
   function speaker() { const a = actor(); return a?.kind === 'person' ? a : undefined; }
   async function addSound(blob: Blob, name: string, track: Clip['track']) {
@@ -299,7 +364,9 @@ export function editor(start: Project, exit: () => void) {
     const s = scene(), start = snap(Math.min(time, s.duration - 0.1));
     const length = track === 'music' ? s.duration - start : seconds;
     history.push(project);
-    s.clips.push(newClip(id, name, track, start, length, track === 'voice' ? speaker()?.id ?? '' : ''));
+    const clip = newClip(id, name, track, start, length, track === 'voice' ? speaker()?.id ?? '' : '');
+    s.clips.push(clip);
+    if (track === 'voice') unfold(clip.id);
     save(); await prepare(project); refresh();
   }
 
@@ -347,7 +414,9 @@ export function editor(start: Project, exit: () => void) {
       try { await saveMedia(id, blob); }
       catch { alert('Could not save the recording.'); return renderPanel(); }
       history.push(project);
-      s.clips.push(newClip(id, 'Recording', 'voice', startAt, Math.min(duration, limit), who));
+      const clip = newClip(id, 'Recording', 'voice', startAt, Math.min(duration, limit), who);
+      s.clips.push(clip);
+      unfold(clip.id); // show the voice choices for what was just recorded
       save(); await prepare(project); refresh();
     };
     timer = window.setTimeout(() => recording?.(), limit * 1000);
@@ -550,7 +619,15 @@ export function editor(start: Project, exit: () => void) {
     for (const c of s.clips) {
       const set = (change: Partial<Clip>) => Object.assign(scene().clips.find((x) => x.id === c.id)!, change);
       const late = c.start + c.duration > s.duration + 0.05;
-      form.append(more(`${c.name} · ${c.start.toFixed(1)}s · ${c.duration.toFixed(1)}s long${soundFor(c.media) ? '' : ' · file missing'}${late && c.track !== 'music' ? ' · cut off by scene end' : ''}`,
+      const current = () => scene().clips.find((x) => x.id === c.id)!;
+      const changer = [
+        ...(c.track === 'voice' ? [h('div', { className: 'chips voices' }, ...(Object.keys(VOICES) as VoiceId[]).map((id) =>
+          button(VOICES[id].label, () => { edit(() => set({ voice: id })); listen(current()); }, (c.voice ?? 'normal') === id ? 'on' : '')))] : []),
+        range('Pitch', -8, 8, 1, c.pitch ?? 0, (v) => { set({ pitch: v }); }),
+        row(button('▶ Listen', () => listen(current())), button('■ Stop', stopListening)),
+      ];
+      form.append(more(`${c.name}${c.voice && c.voice !== 'normal' ? ` · ${VOICES[c.voice as VoiceId]?.label}` : ''} · ${c.start.toFixed(1)}s · ${c.duration.toFixed(1)}s long${soundFor(c.media) ? '' : ' · file missing'}${late && c.track !== 'music' ? ' · cut off by scene end' : ''}`,
+        ...changer,
         row(button('Move here', () => edit(() => set({ start: snap(Math.min(time, scene().duration - 0.1)) }))),
           button('Trim start to here', () => {
             const cut = time - c.start;
@@ -563,7 +640,7 @@ export function editor(start: Project, exit: () => void) {
         check('Mute', c.muted, (v) => edit(() => set({ muted: v }))),
         ...(c.track === 'voice' ? [
           select('Who speaks', ['', ...people.map((a) => a.id)], c.actorId, (v) => set({ actorId: v }), ['Narrator', ...people.map((a) => a.name)]),
-          check('Mouth moves', c.lipSync, (v) => edit(() => set({ lipSync: v })))] : [])));
+          check('Mouth moves', c.lipSync, (v) => edit(() => set({ lipSync: v })))] : []), c.id));
     }
     return [form];
   }
@@ -603,13 +680,21 @@ export function editor(start: Project, exit: () => void) {
     return out;
   }
 
-  const panels: Record<Section, () => HTMLElement[]> = { add: addPanel, edit: editPanel, sound: soundPanel, camera: cameraPanel, scene: scenePanel };
+  const panels: Record<Section, () => HTMLElement[]> = { add: addPanel, edit: editPanel, face: facePanel, sound: soundPanel, camera: cameraPanel, scene: scenePanel };
   let shown: Section | undefined;
   function renderPanel() {
-    tabs.replaceChildren(...SECTIONS.map(([id, icon, label]) => tile(icon, label, () => { section = id; draw(); timeline(); renderPanel(); }, section === id ? 'on' : '')));
+    tabs.replaceChildren(...SECTIONS.map(([id, icon, label]) => tile(icon, label, () => {
+      section = id;
+      // The face page needs a character; take the first one if none is chosen.
+      if (id === 'face' && actor()?.kind !== 'person') selected = scene().actors.find((a) => a.kind === 'person' && !a.hidden)?.id ?? scene().actors.find((a) => a.kind === 'person')?.id;
+      draw(); timeline(); renderPanel();
+    }, section === id ? 'on' : '')));
+    drawFaceView();
     const top = shown === section ? panel.scrollTop : 0;
     shown = section;
     panel.replaceChildren(...panels[section]());
+    // The face controls need the room the scene strip takes.
+    root.querySelector('.editor')?.classList.toggle('facing', section === 'face');
     panel.scrollTop = top;
   }
 
@@ -622,7 +707,7 @@ export function editor(start: Project, exit: () => void) {
   async function leave() {
     if (root.querySelector('.editor.preview')) return stop();
     if (recording) recording();
-    stop(); closed = true; release();
+    stop(); stopListening(); closed = true; release();
     unloadModel();
     document.removeEventListener('visibilitychange', onHide);
     await saving; exit();
@@ -639,7 +724,7 @@ export function editor(start: Project, exit: () => void) {
       button('↷', () => { if (!recording) restore(history.redo(project)); }, 'icon', 'Redo'),
       button('✨', askAi, 'icon', 'AI helper'),
       button('Export', () => { if (!recording) startExport(); }, 'primary')),
-    h('div', { className: 'stagewrap' }, canvas),
+    h('div', { className: 'stagewrap' }, canvas, closeUp),
     h('div', { className: 'side' },
       h('div', { className: 'timeline' }, playButton, h('div', { className: 'track' }, slider, marks), clock, button('⛶', preview, 'icon', 'Preview')),
       scenes, panel, tabs),

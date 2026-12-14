@@ -53,6 +53,7 @@ They name **Raheem mohamad** and **rmshm6@gmail.com**, and are dated 14 December
 | Name, email, account ID, profile photo address | Only if the user signs in | Firebase Authentication |
 | IP address, device and app details | When signing in | Collected by the Firebase SDK ([Google's list](https://firebase.google.com/docs/android/play-data-disclosure)) |
 | Cartoons, recordings, pictures, music | While using the editor | Stay on the phone. Android's automatic backup may copy app data to the user's Google Drive |
+| Profile name, email, picture | If the user fills in My profile | Stays on the phone |
 | Microphone | Only while recording | Stays on the phone |
 | AI model download | If the user chooses it | Downloaded from huggingface.co, whose servers see the IP address |
 | Spoken lines | If a voice is made | The phone's text-to-speech engine, which may use online voices |

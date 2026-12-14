@@ -139,10 +139,26 @@ summary { min-height: 30px; display: flex; align-items: center; font-size: 14px;
 summary::before { content: '▸'; margin-right: 8px; }
 details[open] > summary::before { content: '▾'; }
 .layer { width: 100%; }
-.tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 8px; flex: none; border-top: 1px solid var(--soft); }
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 6px 4px; flex: none; border-top: 1px solid var(--soft); }
 .tabs .tile { background: none; padding: 2px; font-size: 11px; box-shadow: none; }
 .tabs .tile span { font-size: 20px; }
 .tabs .tile.on { background: #ece5ff; color: var(--accent); }
+
+.stagewrap { position: relative; }
+.closeup { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; background: linear-gradient(#dcefff, #fff); touch-action: none; }
+.closeup[hidden] { display: none; }
+.voices { flex-wrap: wrap; }
+
+.avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: #ece5ff; color: var(--accent); font-weight: 800; font-size: 18px; flex: none; }
+.who { display: flex; align-items: center; gap: 12px; }
+.who .avatar { width: 72px; height: 72px; font-size: 30px; }
+.me { padding: 0; width: 44px; height: 44px; min-height: 0; border-radius: 50%; }
+.group label { display: flex; align-items: center; gap: 10px; }
+.group label input { flex: 1; min-width: 0; }
+
+/* The Face page trades the scene strip for more room. */
+.editor.facing .scenes { display: none; }
+.editor.facing:not(.wide) .panel { height: 252px; }
 
 /* Landscape videos: picture on the left, controls on the right. */
 .editor.wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); grid-template-rows: auto minmax(0, 1fr); max-width: none; }
@@ -152,7 +168,7 @@ details[open] > summary::before { content: '▾'; }
 .editor.wide .panel { flex: 1; height: auto; min-height: 0; }
 .editor.wide .scene canvas { height: 28px; }
 .editor.wide .tabs { padding: 3px 6px; }
-.editor.wide .tabs .tile { flex-direction: row; gap: 3px; font-size: 10px; }
+.editor.wide .tabs .tile { gap: 0; font-size: 9px; min-width: 0; }
 .editor.wide .tabs .tile span { font-size: 15px; }
 .rotate { display: none; }
 @media (orientation: portrait) {

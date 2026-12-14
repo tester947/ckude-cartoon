@@ -1,4 +1,5 @@
-import { sceneStart, type Project, type Scene } from './model.ts';
+import { sceneStart, type Clip, type Project, type Scene } from './model.ts';
+import { changeVoice, voiceKey } from './voice.ts';
 import { loadMedia } from './store.ts';
 import { images } from './draw.ts';
 
@@ -19,6 +20,36 @@ function levels(buffer: AudioBuffer): number[] {
   }
   const peak = out.reduce((a, b) => Math.max(a, b), 0.02);
   return out.map((v) => (v < 0.01 ? 0 : v / peak));
+}
+
+const changed = new Map<string, AudioBuffer>();
+/** The clip's sound with its voice and pitch applied; made once and kept. */
+function voiced(c: Clip, sound: Sound): AudioBuffer {
+  const key = voiceKey(c.voice, c.pitch);
+  if (!key) return sound.buffer;
+  let out = changed.get(`${c.media}|${key}`);
+  if (!out) {
+    const { numberOfChannels, length, sampleRate } = sound.buffer;
+    out = audio().createBuffer(numberOfChannels, length, sampleRate);
+    for (let i = 0; i < numberOfChannels; i++) out.getChannelData(i).set(changeVoice(sound.buffer.getChannelData(i), sampleRate, c.voice, c.pitch));
+    changed.set(`${c.media}|${key}`, out);
+  }
+  return out;
+}
+
+let listening: AudioBufferSourceNode | undefined;
+export function stopListening() { listening?.stop(); listening = undefined; }
+/** Plays one clip on its own, as it will sound in the video. */
+export async function listen(c: Clip) {
+  stopListening();
+  await audio().resume();
+  const sound = sounds.get(c.media);
+  if (!sound) return;
+  const src = audio().createBufferSource(), gain = audio().createGain();
+  src.buffer = voiced(c, sound); gain.gain.value = c.gain;
+  src.connect(gain).connect(audio().destination);
+  src.start(0, c.offset % sound.buffer.duration, c.duration);
+  listening = src;
 }
 
 export const decode = async (blob: Blob) => audio().decodeAudioData(await blob.arrayBuffer());
@@ -71,7 +102,7 @@ export function playSound(p: Project, from: number, output: AudioNode, until = I
       const length = Math.min(end - start - skip, loop ? Infinity : sound.buffer.duration - offset);
       if (length <= 0) continue;
       const src = audio().createBufferSource(), gain = audio().createGain();
-      src.buffer = sound.buffer; src.loop = loop;
+      src.buffer = voiced(c, sound); src.loop = loop;
       src.connect(gain).connect(output);
       const at = now + Math.max(0, start - from);
       gain.gain.setValueAtTime(c.gain, at);
