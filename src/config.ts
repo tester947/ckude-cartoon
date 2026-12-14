@@ -1,11 +1,7 @@
-/**
- * REPLACE every example.com value with your own before publishing. The Play Store
- * build refuses to run while any of them remain (see .github/workflows/android.yml).
- */
-export const PRIVACY_URL = 'https://example.com/privacy';
-export const TERMS_URL = 'https://example.com/terms';
-/** The public web page where someone can ask for account deletion without the app. */
-export const DELETE_ACCOUNT_URL = 'https://example.com/delete-account';
-export const SUPPORT_EMAIL = 'support@example.com';
-
-export const isPlaceholder = (value: string) => value.includes('example.com');
+/** The public pages (source in docs/site, published with GitHub Pages) and the support contact. */
+const SITE = 'https://tester947.github.io/ckude-cartoon';
+export const PRIVACY_URL = `${SITE}/privacy.html`;
+export const TERMS_URL = `${SITE}/terms.html`;
+/** Where someone can ask for account deletion without the app. */
+export const DELETE_ACCOUNT_URL = `${SITE}/delete-account.html`;
+export const SUPPORT_EMAIL = 'rmshm6@gmail.com';

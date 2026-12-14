@@ -1,4 +1,4 @@
-import { bodyScale, clamp, type FullKey, type Joints, type Look } from './model.ts';
+import { FEATURE_CENTRE, adjustOf, bodyScale, type Feature, clamp, type FullKey, type Joints, type Look } from './model.ts';
 import { armShift, drawBehind, drawFood, drawHeadBack, drawMarkings, drawMuzzle, drawRobotHead, drawSheet, speciesOf } from './species.ts';
 import { dot, line, oval, poly, box, type C, type Point } from './shapes.ts';
 
@@ -117,6 +117,7 @@ export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 
   c.save();
   c.scale(a.turn * sx, sy);
   c.translate(0, -a.lift + a.drop + (isGhost ? Math.sin(t * 2.5) * 12 - 20 : 0));
+  if (look.style === 'stick') { drawStick(c, look, k.pose, a, s, face, t, open); c.restore(); return; }
 
   const path = (pts: Point[], color: string, width: number) => {
     c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -172,9 +173,50 @@ export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 
     dot(c, ...end, 20, look.skin);
     dot(c, end[0] - side * 13, end[1] - 8, 8, look.skin); // thumb
   }
-  if (k.pose === 'sleep') { c.fillStyle = '#5a48d6'; c.font = 'bold 44px system-ui, sans-serif'; c.fillText('z', 80, -400 - ((t * 20) % 30)); c.font = 'bold 30px system-ui, sans-serif'; c.fillText('z', 118, -440 - ((t * 20) % 30)); }
-  if (k.pose === 'eat') dot(c, s.armR.end[0] + armShift(id), s.armR.end[1] - 14, 18, '#e63946');
+  drawProps(c, k.pose, t, [s.armR.end[0] + armShift(id), s.armR.end[1]]);
   c.restore();
+}
+
+/** The sleeping letters, and the bite of food in the hand. */
+function drawProps(c: C, pose: string, t: number, hand: Point) {
+  if (pose === 'sleep') { c.fillStyle = '#5a48d6'; c.font = 'bold 44px system-ui, sans-serif'; c.fillText('z', 80, -400 - ((t * 20) % 30)); c.font = 'bold 30px system-ui, sans-serif'; c.fillText('z', 118, -440 - ((t * 20) % 30)); }
+  if (pose === 'eat') dot(c, hand[0], hand[1] - 14, 18, '#e63946');
+}
+
+/** A fruit used as a stick figure's head is shrunk and lifted to where a head belongs. */
+const STICK_FOOD = 0.62;
+/** Where a point of the face ends up on the body, so a finger can be matched to eyes, nose and lips. */
+export function headPoint(look: Look, [x, y]: Point): Point {
+  const food = speciesOf(look.species).group === 'food', head = look.head ?? 1;
+  if (food && look.style !== 'stick') return [x, y + 95];
+  const [hx, hy] = food ? [x * STICK_FOOD, -335 + STICK_FOOD * (y + 335)] : [x, y];
+  return [hx * head, -270 + head * (hy + 270)];
+}
+
+/** A stick figure: the same head and movements, on thin lines in the character's own colour. */
+function drawStick(c: C, look: Look, pose: string, a: ReturnType<typeof angles>, s: ReturnType<typeof skeleton>, face: string, t: number, open: number) {
+  const id = look.species ?? 'human', sp = speciesOf(id), color = look.shirt;
+  const stroke = (pts: Point[], width = 13) => {
+    c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(...pts[0]); pts.slice(1).forEach((p) => c.lineTo(...p)); c.stroke();
+  };
+  const hip: Point = [0, -140];
+  for (const leg of [s.legL, s.legR]) {
+    const side = leg === s.legL ? -1 : 1;
+    stroke([hip, leg.mid, leg.end]);
+    stroke([leg.end, [leg.end[0] + side * 30, leg.end[1] + 4]]);
+  }
+  c.translate(0, -140); c.rotate(a.lean); c.translate(0, 140);
+  stroke([hip, [0, -270]]);
+  if (look.outfit === 'dress' || look.bottom === 'skirt') poly(c, color, [0, -215, -58, -112, 58, -112]);
+  for (const arm of [s.armL, s.armR]) {
+    stroke([[0, -238], arm.mid, arm.end]);
+    dot(c, ...arm.end, 15, sp.group === 'human' ? look.skin : color);
+  }
+  drawProps(c, pose, t, s.armR.end);
+  c.translate(0, -270); c.rotate(a.head); c.scale(look.head ?? 1, look.head ?? 1); c.translate(0, 270 + a.headY);
+  if (sp.group === 'food') { c.translate(0, -335); c.scale(STICK_FOOD, STICK_FOOD); c.translate(0, 240); drawFood(c, sp, look.skin); c.translate(0, 95); }
+  drawHead(c, look, face, t, open, pose === 'sleep' ? 'shut' : pose === 'blink');
 }
 
 function drawShoe(c: C, look: Look, [x, y]: Point, side: number) {
@@ -279,8 +321,16 @@ function drawFace(c: C, look: Look, face: string, t: number, open: number, blink
   // eyes: width and height of the white
   const [rx, ry] = ({ round: [17, 17], oval: [14, 21], big: [23, 24], small: [11, 11], lashes: [17, 18] } as Record<string, Point>)[look.eyes ?? 'round'];
   const wide = face === 'surprised' ? 1.2 : 1;
+  /** Draws with one feature moved and resized; does nothing for an untouched character. */
+  const placed = (part: Feature, around: Point, draw: () => void) => {
+    const a = look.adjust?.[part];
+    if (!a) return draw();
+    c.save(); c.translate(around[0] + a.x, around[1] + a.y); c.scale(a.size, a.size); c.translate(-around[0], -around[1]); draw(); c.restore();
+  };
   const blink = blinking === 'shut' || (blinking ? t % 0.6 > 0.42 : t % 3.2 > 3.05);
-  for (const s of [-1, 1]) {
+  const gap = adjustOf(look, 'eyes').gap;
+  for (const s of [-1, 1]) placed('eyes', [s * 31, -345], () => {
+    c.save(); if (gap) c.translate(s * gap, 0);
     const x = s * 31;
     if (face === 'laughing') curve(ink, 6, x - 14, -340, x, -362, x + 14, -340);
     else if (blink) line(c, ink, 6, x - rx, -345, x + rx, -345);
@@ -293,32 +343,40 @@ function drawFace(c: C, look: Look, face: string, t: number, open: number, blink
       curve(ink, 4, x - rx, -345 - ry * 0.35, x, -345 - ry * 1.45, x + rx, -345 - ry * 0.35); // eyelid
       if (look.eyes === 'lashes') for (const d of [0, 7, 14]) line(c, ink, 3.5, x + s * (rx - d * 0.6), -352 - d * 0.6, x + s * (rx + 10 - d * 0.6), -358 - d);
     }
-  }
+    c.restore();
+  });
   // brows: height at the inner and outer end, relative to the eyes
   const raise: Record<string, Point> = { sad: [-36, -26], worried: [-40, -28], crying: [-38, -24], angry: [-22, -38], surprised: [-44, -44], confused: [-38, -30] };
   const style = look.brows ?? 'normal';
   const [inner, outer] = raise[face] ?? [-31, -31];
   const width = style === 'thick' ? 11 : style === 'thin' ? 3.5 : 6.5;
   const bow = style === 'curved' ? -12 : style === 'straight' ? 0 : -5;
+  const eyes = adjustOf(look, 'eyes');
+  c.save(); c.translate(eyes.x, eyes.y);
   for (const s of [-1, 1]) {
+    c.save(); c.translate(s * (eyes.gap + 31 * (eyes.size - 1)), (-28) * (eyes.size - 1));
     const lift = face === 'confused' && s === 1 ? -9 : 0;
     const y1 = -345 + inner + lift, y2 = -345 + outer + lift;
     curve(shade(look.hair, 0.7), width, s * 15, y1, s * 31, (y1 + y2) / 2 + bow, s * 47, y2);
+    c.restore();
   }
-  if (face === 'crying') for (const s of [-1, 1]) oval(c, s * 36, -318 + ((t * 60) % 30), 7, 11, '#4cc9f0');
+  if (face === 'crying') for (const s of [-1, 1]) oval(c, s * (36 + eyes.gap), -318 + ((t * 60) % 30), 7, 11, '#4cc9f0');
+  c.restore();
 
   const id = look.species ?? 'human', sp = speciesOf(id), line2 = shade(look.skin, 0.6);
   if (sp.group !== 'human') {
-    if (drawMuzzle(c, sp, look.skin, open)) return;
-  } else {
+    let whole = false; // a beak or snout that includes the mouth
+    placed('mouth', FEATURE_CENTRE.mouth, () => { whole = drawMuzzle(c, sp, look.skin, open); });
+    if (whole) return;
+  } else placed('nose', FEATURE_CENTRE.nose, () => {
     const nose = look.nose ?? 'small';
     if (nose === 'small') curve(line2, 5, -6, -317, 0, -311, 6, -317);
     if (nose === 'round') { c.strokeStyle = line2; c.lineWidth = 4.5; c.beginPath(); c.arc(0, -320, 10, -0.35, Math.PI + 0.35); c.stroke(); }
     if (nose === 'pointed') path3(c, line2, [0, -334], [11, -313], [-3, -312]);
     if (nose === 'button') { oval(c, 0, -317, 11, 8, shade(look.skin, 0.8)); dot(c, -3, -320, 3, '#ffffff99'); }
     if (nose === 'wide') { curve(line2, 5, -16, -318, 0, -303, 16, -318); for (const s of [-1, 1]) dot(c, s * 8, -316, 2.5, line2); }
-  }
-
+  });
+  placed('mouth', FEATURE_CENTRE.mouth, () => {
   const lips = '#7a1022', style2 = look.mouth ?? 'smile';
   c.strokeStyle = lips; c.lineWidth = 6; c.lineCap = 'round';
   if (face === 'laughing') { c.fillStyle = lips; c.beginPath(); c.arc(0, -302, 30 + open * 6, 0, Math.PI); c.fill(); oval(c, 0, -281, 14, 7, '#ff758f'); return; }
@@ -333,6 +391,7 @@ function drawFace(c: C, look: Look, face: string, t: number, open: number, blink
   if (style2 === 'teeth') { c.fillStyle = lips; c.beginPath(); c.moveTo(-30 * big, -300); c.quadraticCurveTo(0, -262, 30 * big, -300); c.fill(); box(c, -22 * big, -299, 44 * big, 9, '#fff', 3); return; }
   if (style2 === 'lips') { c.fillStyle = '#c9184a'; c.beginPath(); c.moveTo(-26 * big, -294); c.quadraticCurveTo(-10, -305, 0, -297); c.quadraticCurveTo(10, -305, 26 * big, -294); c.quadraticCurveTo(0, -270, -26 * big, -294); c.fill(); return; }
   curve(lips, 6, -24 * big, -297, 0, -274 + (face === 'happy' ? 6 : 0), 24 * big, -297);
+  });
 }
 function path3(c: C, color: string, a: Point, b: Point, d: Point) {
   c.strokeStyle = color; c.lineWidth = 4.5; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.lineTo(...d); c.stroke();
@@ -343,15 +402,18 @@ function drawExtras(c: C, look: Look, w: number, top: number) {
   if (look.facialHair === 'mustache' || look.facialHair === 'beard') for (const s of [-1, 1]) { c.save(); c.translate(s * 16, -303); c.rotate(s * 0.25); oval(c, 0, 0, 20, 8, look.hair); c.restore(); }
   const glasses = look.glasses ?? 'none';
   if (glasses !== 'none') {
+    const eyes = adjustOf(look, 'eyes');
+    c.save(); c.translate(eyes.x, eyes.y);
     c.strokeStyle = '#22223b'; c.lineWidth = 5;
     for (const s of [-1, 1]) {
       c.beginPath();
-      if (glasses === 'square') c.roundRect(s * 31 - 25, -365, 50, 40, 7); else c.arc(s * 31, -345, 25, 0, Math.PI * 2);
+      if (glasses === 'square') c.roundRect(s * (31 + eyes.gap) - 25, -365, 50, 40, 7); else c.arc(s * (31 + eyes.gap), -345, 25, 0, Math.PI * 2);
       if (glasses === 'sun') { c.fillStyle = '#111d'; c.fill(); }
       c.stroke();
-      line(c, '#22223b', 5, s * 55, -350, s * w, -345);
+      line(c, '#22223b', 5, s * (55 + eyes.gap), -350, s * w, -345);
     }
-    line(c, '#22223b', 5, -7, -348, 7, -348);
+    line(c, '#22223b', 5, -7 - eyes.gap, -348, 7 + eyes.gap, -348);
+    c.restore();
   }
   if (look.earrings === 'studs') for (const s of [-1, 1]) dot(c, s * (w + 2), -314, 6, '#ffd60a');
   if (look.earrings === 'hoops') for (const s of [-1, 1]) { c.strokeStyle = '#ffb703'; c.lineWidth = 4; c.beginPath(); c.arc(s * (w + 3), -300, 13, 0, Math.PI * 2); c.stroke(); }

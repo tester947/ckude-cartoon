@@ -28,7 +28,7 @@ test('saving a ready-made character makes a copy and leaves the original alone',
 });
 
 test('search, categories and favourites', () => {
-  assert.deepEqual(search(LIBRARY, 'doctor', 'All').map((c) => c.name), ['Doctor Neha']);
+  assert.deepEqual(search(LIBRARY, 'doctor', 'All').map((c) => c.name), ['Doctor Neha', 'Stick Doctor']);
   assert.ok(search(LIBRARY, '', 'Animals').every((c) => c.look.species !== undefined));
   toggleFavourite(LIBRARY[2].id);
   assert.deepEqual(search(LIBRARY, '', 'Favourites').map((c) => c.name), [LIBRARY[2].name]);

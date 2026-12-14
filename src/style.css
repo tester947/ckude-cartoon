@@ -67,7 +67,7 @@ header { display: flex; gap: 6px; padding: 6px 8px; align-items: center; }
 .face.new span { font-size: 40px; color: var(--accent); }
 
 .studio header input:not(#_) { flex: 1; min-width: 0; max-width: none; font-weight: 700; }
-.studio .preview { position: relative; flex: 0 0 38%; display: flex; justify-content: center; margin: 0 10px; border-radius: 20px; background: linear-gradient(#dcefff, #fff 70%, #e6f4d7); }
+.studio .preview { position: relative; flex: 0 0 38%; min-height: 0; display: flex; justify-content: center; margin: 0 10px; border-radius: 20px; background: linear-gradient(#dcefff, #fff 70%, #e6f4d7); }
 .studio .preview canvas { height: 100%; max-width: 100%; object-fit: contain; }
 .viewtools { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .viewtools button, .viewtools select { background: #fffc; }

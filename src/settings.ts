@@ -2,15 +2,12 @@
 import { App } from '@capacitor/app';
 import { version } from '../package.json';
 import { account, onPhone, type Account } from './account.ts';
-import { DELETE_ACCOUNT_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL, isPlaceholder } from './config.ts';
+import { DELETE_ACCOUNT_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from './config.ts';
 import { localAi } from './ai/engine.ts';
 import { wipeStore } from './store.ts';
 import { button, h, onBack, root, sheet } from './ui.ts';
 
-function openPage(url: string) {
-  if (isPlaceholder(url)) return alert('This page has not been published yet.');
-  window.open(url, '_blank');
-}
+const openPage = (url: string) => { window.open(url, '_blank'); };
 
 export async function settings(back: () => void) {
   const leave = () => { release(); back(); };
@@ -27,7 +24,7 @@ export async function settings(back: () => void) {
       button('Delete account on the web', () => openPage(DELETE_ACCOUNT_URL), 'big')),
     h('h3', {}, 'About'),
     h('div', { className: 'group' }, h('strong', {}, 'ToonMaker AI'), about,
-      h('p', {}, isPlaceholder(SUPPORT_EMAIL) ? 'Support contact not set yet.' : `Support: ${SUPPORT_EMAIL}`))));
+      h('p', {}, `Support: ${SUPPORT_EMAIL}`))));
   if (onPhone) App.getInfo().then((i) => { about.textContent = `Version ${i.version} (build ${i.build})`; }).catch(() => {});
 
   const show = (state: Account) => {

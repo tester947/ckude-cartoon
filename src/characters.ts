@@ -3,7 +3,7 @@ import { SPECIES_IDS, speciesOf, type SpeciesId } from './species.ts';
 import { CHARACTER_WORDS } from './ai/words.ts';
 
 export interface Character { id: string; name: string; category: string; look: Look; updated?: number }
-export const CATEGORIES = ['Kids', 'Teens', 'Men', 'Women', 'Elderly', 'Jobs', 'Fantasy', 'Heroes', 'Culture', 'Animals', 'Birds', 'Insects', 'Fruits', 'Vegetables'];
+export const CATEGORIES = ['Kids', 'Teens', 'Men', 'Women', 'Elderly', 'Jobs', 'Fantasy', 'Heroes', 'Culture', 'Animals', 'Birds', 'Insects', 'Fruits', 'Vegetables', 'Stick'];
 
 export const SKINS = ['#ffe0c2', '#ffdbac', '#f1c27d', '#e0ac69', '#c68642', '#a66a3f', '#8d5524', '#5c3a21'];
 export const HAIRS = ['#111111', '#1f1308', '#4a2c14', '#a0522d', '#d4a017', '#c1440e', '#6a040f', '#cccccc', '#f8f9fa', '#7b2cbf'];
@@ -93,7 +93,32 @@ export const LIBRARY: Character[] = [
   make('Dwarf', 'Fantasy', { hair: '#c1440e', shirt: '#2d6a4f', pants: '#3d2b1f', outfit: 'coat', facialHair: 'beard', height: 0.62, head: 1.3, build: 1.35, shoes: 'boots' }),
   // everything that is not a plain human
   ...NAMED.map(([name, species, category, extra]) => make(name, category ?? GROUP_NAME[speciesOf(species).group], { species, skin: speciesOf(species).colour, ...DRESSED[speciesOf(species).group], ...extra })),
+  ...stickFigures(),
 ];
+
+/** Stick-style characters: thin limbs in one colour, with the same faces and movements. */
+function stickFigures(): Character[] {
+  const ink = '#212529';
+  const stick = (name: string, look: Partial<Look>) => make(`Stick ${name}`, 'Stick', { style: 'stick', shirt: ink, ...look });
+  const other = (species: SpeciesId, color = ink, extra: Partial<Look> = {}) =>
+    stick(title(species), { species, skin: speciesOf(species).colour, shirt: color, eyes: 'big', height: 0.9, ...extra });
+  return [
+    stick('Boy', { ...kid, hairStyle: 'spiky', shirt: '#1d4ed8' }),
+    stick('Girl', { ...kid, hairStyle: 'pigtails', outfit: 'dress', shirt: '#c9184a' }),
+    stick('Man', { skin: '#c68642', hairStyle: 'short', facialHair: 'mustache' }),
+    stick('Woman', { ...lady, skin: '#d9a066', hairStyle: 'long', outfit: 'dress', shirt: '#7b2cbf' }),
+    stick('Grandpa', { hair: '#cccccc', hairStyle: 'bald', glasses: 'round', facialHair: 'mustache' }),
+    stick('Grandma', { ...lady, hair: '#cccccc', hairStyle: 'bun', outfit: 'dress', glasses: 'round', shirt: '#6d597a', height: 0.9 }),
+    stick('Teacher', { ...lady, skin: '#c68642', hairStyle: 'bun', glasses: 'square', shirt: '#1d4ed8' }),
+    stick('Doctor', { hairStyle: 'side', hat: 'nurse', shirt: '#2a9d8f' }),
+    stick('Chef', { hat: 'chef', facialHair: 'mustache' }),
+    stick('Police', { skin: '#c68642', hat: 'police', shirt: '#5c5236' }),
+    stick('Farmer', { skin: '#a66a3f', hat: 'turban', shirt: '#2d6a4f', facialHair: 'mustache' }),
+    stick('King', { hat: 'crown', facialHair: 'beard', shirt: '#7b2cbf' }),
+    ...(['apple', 'banana', 'mango', 'orange', 'strawberry', 'watermelon', 'tomato', 'carrot', 'brinjal', 'pumpkin', 'corn', 'onion'] as const).map((f) => other(f)),
+    ...(['cat', 'dog', 'rabbit', 'lion', 'elephant', 'monkey', 'panda', 'frog', 'parrot', 'penguin', 'owl', 'bee', 'butterfly', 'alien', 'robot'] as const).map((s) => other(s)),
+  ];
+}
 
 // ---------- the user's own characters, kept on this phone ----------
 function read<T>(key: string, empty: T): T {
@@ -136,7 +161,7 @@ export function randomLook(keep: Look, chance: () => number = Math.random): Look
   const sometimes = <K extends 'glasses' | 'hat' | 'earrings' | 'facialHair'>(k: K) => (chance() < 0.25 ? part(k) : 'none' as const);
   const group = speciesOf(keep.species).group, animal = group !== 'human';
   return {
-    species: keep.species, height: keep.height, head: keep.head, build: clamp((keep.build ?? 1) + (chance() - 0.5) * 0.2, 0.8, 1.3),
+    species: keep.species, ...(keep.style && { style: keep.style }), height: keep.height, head: keep.head, build: clamp((keep.build ?? 1) + (chance() - 0.5) * 0.2, 0.8, 1.3),
     skin: group === 'food' || group === 'creature' ? keep.skin : pick(animal ? FURS : SKINS), hair: pick(HAIRS), shirt: pick(CLOTHES), pants: pick(CLOTHES), shoeColor: pick(CLOTHES),
     face: part('face'), eyes: part('eyes'), brows: part('brows'), nose: part('nose'), mouth: part('mouth'),
     hairStyle: part('hairStyle'), outfit: part('outfit'), bottom: part('bottom'), shoes: part('shoes'),

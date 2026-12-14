@@ -1,6 +1,6 @@
 # Publishing ToonMaker AI on Google Play
 
-The code is ready for your own accounts and pages. These steps need you, and nothing here claims the app already complies with Play policy.
+The pages and store material are ready. These steps need your accounts, and nothing here claims the app already complies with Play policy.
 
 Package name: `com.tester947.cartoonmaker`. **It can never change after the first upload**, so change it now if you want another.
 
@@ -17,26 +17,34 @@ Package name: `com.tester947.cartoonmaker`. **It can never change after the firs
 
 The test build's key is kept in the GitHub build cache, which GitHub can clear when unused. If sign-in suddenly fails on a test build, add the newly printed fingerprint.
 
-## 2. Upload key (for the file you give Play)
+## 2. Upload key (signs the file you give Play)
 
-On your computer (needs Java, which comes with Android Studio):
+Add these four repository secrets (**Settings › Secrets and variables › Actions**):
+`UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS` (`upload`), `UPLOAD_KEY_PASSWORD`.
+
+If you do not have a key yet, make one with Java's `keytool`:
 
 ```
 keytool -genkeypair -v -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000
 ```
 
 In Windows PowerShell, copy it as text with `[Convert]::ToBase64String([IO.File]::ReadAllBytes("upload.keystore")) | Set-Clipboard`.
-
-Add these repository secrets: `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS` (`upload`), `UPLOAD_KEY_PASSWORD`.
 **Keep the file and passwords safe and never commit them.** This repository is public.
 
-## 3. Your pages and contact
+## 3. Your public pages
 
-Replace every `example.com` value in `src/config.ts`: Privacy Policy, Terms, account deletion page and support email.
-The signed build stops until you do.
+| Page | URL |
+| --- | --- |
+| Privacy Policy | https://tester947.github.io/ckude-cartoon/privacy.html |
+| Terms and Conditions | https://tester947.github.io/ckude-cartoon/terms.html |
+| Account deletion | https://tester947.github.io/ckude-cartoon/delete-account.html |
 
-- `docs/site/delete-account.html` is a starting page. Fill in the brackets. GitHub Pages can host it (Settings › Pages).
-- The privacy policy and terms are **not** written here. The policy must be a public web page (not a PDF) naming you, with a contact, and cover data collected, use, sharing, security, retention and deletion.
+They name **Raheem mohamad** and **rmshm6@gmail.com**, and are dated 14 December 2026.
+
+- **How they are hosted:** GitHub Pages serves the `gh-pages` branch (**Settings › Pages** shows this). The repository must stay public on a free GitHub plan.
+- **To change wording:** edit the file on the `gh-pages` branch, and make the same edit in `docs/site/` so the copies match. Update the date. The page is live a minute or two later.
+- **To change an address or the support email:** edit `src/config.ts`, build again, and update Play Console.
+- **Before you submit, read them.** They are drafts written from what the app's code does, not legal advice. Check in particular: deletion requests by email are promised **within 30 days**, the terms let users publish videos containing the built-in artwork (also commercially), and no governing law is named.
 
 ## 4. What the app handles (check this before writing the policy)
 
@@ -52,21 +60,40 @@ The signed build stops until you do.
 
 There are no ads and no analytics.
 
-## 5. Play Console
+## 5. Play Console, step by step
 
-- **Data safety:** likely "collects" Name, Email address and User IDs for account management, encrypted in transit, deletion available. Check it against the table and Google's Firebase list.
-- **Account deletion URL:** your published deletion page.
-- **Privacy policy URL:** your published policy.
-- **Ads:** No.
-- **App access:** nothing needs an account; say so.
-- **Content rating**, **Target audience**: if children are a target audience, Google's Families rules apply, including to sign-in and the AI helper. Decide this before submitting.
-- **Store listing:** title, short and full description, 512×512 icon, 1024×500 feature graphic, phone screenshots, category, support email. The app still has Capacitor's default launcher icon, so supply your own.
-- **AI-generated content:** Google [requires apps that generate content with AI](https://support.google.com/googleplay/android-developer/answer/13985936) to let users report offensive results without leaving the app. The AI helper has no report button yet, and one needs somewhere to send reports.
+1. Create a developer account at https://play.google.com/console (one-time fee) and complete identity verification.
+2. **Create app:** name `ToonMaker AI`, app, free.
+3. **App content** (left menu, under Policy):
+   - **Privacy policy:** the URL above.
+   - **Ads:** No.
+   - **App access:** all features available without an account.
+   - **Content rating:** answer the questionnaire. Users make their own content, and it is not shared inside the app.
+   - **Target audience:** choose the ages you really mean. If children are included, Google's Families rules apply, including to sign-in and the AI helper.
+   - **Data safety:** likely "collects" Name, Email address, User IDs and possibly Device or other IDs, for account management and fraud prevention; optional; encrypted in transit; users can request deletion. Check against the table above and Google's Firebase list.
+   - **Account deletion URL:** the URL above.
+4. **Store listing:** copy the text and images from `release/listing.md`.
+5. **Testing › Closed testing** (or Internal testing first): **Create new release**, keep **Play App Signing** on, upload `app-release.aab`, paste the release notes.
+6. Copy the SHA-1 and SHA-256 from **App integrity** into Firebase, or Google sign-in will fail for people who install from Play.
+7. **Production:** apply once testing requirements are met, choose countries, and send for review.
+
+Two things to settle before submitting:
+
+- **AI-generated content:** Google [requires apps that generate content with AI](https://support.google.com/googleplay/android-developer/answer/13985936) to let users report offensive results without leaving the app. The AI helper has no report button yet.
 - **New personal accounts** (created after 13 November 2023) must first run a [closed test with 12 testers for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465).
 
 ## 6. Releasing
 
-Run the GitHub build, download **cartoon-maker-play-store**, and upload `app-release.aab`. The `.apk` beside it is for testing.
-The version code is the GitHub run number, so it rises by itself. Change the version name in `package.json`.
+Every GitHub build saves an artifact called **cartoon-maker-play-store** (open the run under **Actions**, scroll to **Artifacts**):
+
+- `app-release.aab` — upload this to Play. Without the four secrets it is named `app-release-UNSIGNED.aab`, which Play rejects.
+- `app-release.apk` — signed test copy (only with the secrets).
+- `listing.md`, `store/` images and this guide.
+
+After adding the secrets, open the latest run and choose **Re-run all jobs**.
+The version code is the GitHub run number, so it rises by itself (a re-run keeps the same number; push a change or use **Run workflow** for a new one). Change the version name in `package.json`.
+GitHub deletes artifacts after 90 days, so keep a copy of what you upload.
+
+The app icons and splash screen come from `android-res/`.
 
 Before submitting, on a real phone: sign in, sign out, delete the account, open all three links, and try the release APK including the AI helper.
