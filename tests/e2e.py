@@ -9,13 +9,15 @@ with sync_playwright() as p:
     page = ctx.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
-    page.on('dialog', lambda d: (errors.append('dialog: ' + d.message) if d.type == 'alert' else None, d.accept()))
+    page.on('dialog', lambda d: (errors.append('dialog: ' + d.message) if d.type == 'alert' and 'published yet' not in d.message else None, d.accept()))
     b = lambda name: page.get_by_role('button', name=name, exact=True)
     shot = lambda name: (page.wait_for_timeout(200), page.screenshot(path=str(out / f'{name}.png')))
     count = lambda css, n: page.wait_for_function(f"document.querySelectorAll('{css}').length === {n}")
     upright, sideways = {'width': 412, 'height': 839}, {'width': 915, 'height': 412}
     page.goto('http://localhost:4173')
     b('Short video').wait_for(); shot('home')
+    b('Settings').click(); page.get_by_text('Google sign-in works in the Android app.').wait_for(); page.get_by_text('Version 1.0.0').wait_for(); shot('settings')
+    b('Privacy Policy').click(); b('Back').click()
 
     # Character studio: search, create step by step, change a ready-made one.
     b('Characters: choose, change or create').click(); shot('gallery')

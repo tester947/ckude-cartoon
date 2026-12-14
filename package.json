@@ -15,6 +15,7 @@
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/screen-orientation": "^9.0.2",
     "@capacitor/share": "^9.0.2",
+    "capacitor-google-account": "file:packages/capacitor-google-account",
     "capacitor-local-ai": "file:packages/capacitor-local-ai"
   },
   "devDependencies": {

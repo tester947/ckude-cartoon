@@ -28,6 +28,17 @@ export const saveProject = (p: Project) => run('projects', 'readwrite', (s) => s
 export const saveMedia = (id: string, blob: Blob) => run('voices', 'readwrite', (s) => s.put(blob, id));
 export const loadMedia = (id: string) => run<Blob | undefined>('voices', 'readonly', (s) => s.get(id));
 
+/** Erases every project, recording and picture. */
+export async function wipeStore() {
+  (await db()).close();
+  dbp = undefined;
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase('cartoon-maker');
+    req.onsuccess = resolve;
+    req.onerror = () => reject(req.error);
+  });
+}
+
 /** Media is shared between duplicated projects, so keep any still in use. */
 export async function deleteProject(p: Project) {
   await run('projects', 'readwrite', (s) => s.delete(p.id));

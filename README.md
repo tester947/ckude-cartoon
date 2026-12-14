@@ -56,3 +56,7 @@ After a download finishes, open the helper again if it was closed, so the file c
 
 Not built yet: character-to-object interactions (sitting on a chair, riding, holding), drawn movement paths, favourites for things, and separate animations for each animal such as a trunk spraying water.
 
+
+## Accounts and Google Play
+
+Settings (⚙️) has optional Google sign-in, sign-out, account deletion, legal links and the version. Sign-in stays off until you add your Firebase file. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
