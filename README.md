@@ -60,3 +60,11 @@ Not built yet: character-to-object interactions (sitting on a chair, riding, hol
 ## Accounts and Google Play
 
 Settings (⚙️) has optional Google sign-in, sign-out, account deletion, legal links and the version. Sign-in stays off until you add your Firebase file. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
+
+## Characters and face editing
+
+The Character Studio's **Move** step lets you drag the eyes, nose and lips, or pinch to resize them. The **Stick** category holds stick-figure people, fruits, animals and more.
+
+## Publishing
+
+Pages: https://tester947.github.io/ckude-cartoon/ · Guide: [docs/PLAY_STORE.md](docs/PLAY_STORE.md) · Store text and images: [release/](release/)

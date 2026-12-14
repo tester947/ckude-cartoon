@@ -45,7 +45,24 @@ export type Look = { [K in Exclude<Part, 'hairStyle' | 'outfit'>]?: Choice<K> } 
   skin: string; hair: string; shirt: string; pants: string;
   hairStyle: Choice<'hairStyle'>; outfit: Choice<'outfit'>;
   iris?: string; shoeColor?: string; height?: number; build?: number; head?: number;
+  /** 'stick' draws thin stick limbs instead of a cartoon body. */
+  style?: 'stick';
+  /** How far the user has moved or resized the eyes, nose and lips. Absent means untouched. */
+  adjust?: Partial<Record<Feature, Adjust>>;
 };
+export type Feature = 'eyes' | 'nose' | 'mouth';
+export interface Adjust { x: number; y: number; size: number; gap: number }
+export const FEATURE_CENTRE: Record<Feature, [number, number]> = { eyes: [0, -345], nose: [0, -317], mouth: [0, -290] };
+export const adjustOf = (look: Look, part: Feature): Adjust => look.adjust?.[part] ?? { x: 0, y: 0, size: 1, gap: 0 };
+/** Moves or resizes one feature, kept within the face. */
+export function adjustFace(look: Look, part: Feature, by: Partial<Adjust>): Look {
+  const a = adjustOf(look, part);
+  const next = {
+    x: clamp(a.x + (by.x ?? 0), -28, 28), y: clamp(a.y + (by.y ?? 0), -32, 32),
+    size: clamp(a.size * (by.size ?? 1), 0.6, 1.7), gap: clamp(a.gap + (by.gap ?? 0), -14, 22),
+  };
+  return { ...look, adjust: { ...look.adjust, [part]: next } };
+}
 /** Sideways and up-down size of a body. */
 export const bodyScale = (look?: Look): [number, number] => [(look?.build ?? 1) * (look?.height ?? 1), look?.height ?? 1];
 export interface Key {

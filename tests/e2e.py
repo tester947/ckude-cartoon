@@ -9,7 +9,8 @@ with sync_playwright() as p:
     page = ctx.new_page(); errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
-    page.on('dialog', lambda d: (errors.append('dialog: ' + d.message) if d.type == 'alert' and 'published yet' not in d.message else None, d.accept()))
+    page.on('dialog', lambda d: (errors.append('dialog: ' + d.message) if d.type == 'alert' else None, d.accept()))
+    ctx.route('https://tester947.github.io/**', lambda r: r.fulfill(content_type='text/html', body='page'))
     b = lambda name: page.get_by_role('button', name=name, exact=True)
     shot = lambda name: (page.wait_for_timeout(200), page.screenshot(path=str(out / f'{name}.png')))
     count = lambda css, n: page.wait_for_function(f"document.querySelectorAll('{css}').length === {n}")
@@ -17,11 +18,15 @@ with sync_playwright() as p:
     page.goto('http://localhost:4173')
     b('Short video').wait_for(); shot('home')
     b('Settings').click(); page.get_by_text('Google sign-in works in the Android app.').wait_for(); page.get_by_text('Version 1.0.0').wait_for(); shot('settings')
-    b('Privacy Policy').click(); b('Back').click()
+    page.get_by_text('Support: rmshm6@gmail.com').wait_for()
+    for link, file in [('Privacy Policy', 'privacy'), ('Terms and Conditions', 'terms'), ('Delete account on the web', 'delete-account')]:
+        with ctx.expect_page() as popup: b(link).click()
+        popup.value.wait_for_url(f'**/{file}.html'); popup.value.close()
+    b('Back').click()
 
     # Character studio: search, create step by step, change a ready-made one.
     b('Characters: choose, change or create').click(); shot('gallery')
-    page.get_by_label('Search characters').fill('doctor'); count('.grid .char', 2)
+    page.get_by_label('Search characters').fill('doctor'); count('.grid .char', 3)
     page.get_by_label('Search characters').fill('')
     b('Favourite Ravi').click(); b('♥ Favourites').click(); count('.grid .char', 2); b('All').click()
     b('＋ Create new').click(); shot('create')
@@ -30,6 +35,12 @@ with sync_playwright() as p:
         b(step).click(); page.locator('.studio-panel .thumb', has_text=part).first.click()
     b('Undo').click(); b('Redo').click(); b('🎲 Random').click(); b('Reset').click(); b('Undo').click(); b('Undo').click()
     b('Hair').click(); shot('hair')
+    # Move the face by button and by dragging it.
+    b('Move').click(); b('Lips').click(); b('Down').click(); b('Bigger').click()
+    box = page.get_by_label('Character preview').bounding_box()
+    page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2); page.mouse.down()
+    page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2 + 20, steps=5); page.mouse.up(); shot('move-face')
+    b('Reset all').click(); b('Undo').click(); b('Hair').click()
     page.get_by_label('Character name').fill('Pihu'); b('Save').click()
     b('My characters (1)').click(); b('Options for Pihu').click(); b('📄 Duplicate').click()
     b('My characters (2)').click(); b('Options for Pihu copy').click(); b('🗑️ Delete').click()
