@@ -4,18 +4,19 @@ import { Share } from '@capacitor/share';
 import { size, totalDuration, type Project } from './model.ts';
 import { renderAt } from './draw.ts';
 import { audio, mouths, playSound, prepare } from './audio.ts';
+import { drawWatermark } from './watermark.ts';
 
 const TYPES = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
 
-/** Records the whole film in real time, picture and sound together. `quality` is the short side in pixels. */
-export async function exportVideo(p: Project, canvas: HTMLCanvasElement, quality: 720 | 1080, progress: (f: number) => void, cancelled: () => boolean): Promise<Blob | null> {
+/** Records the whole film in real time, picture and sound together. `quality` is the short side in pixels. Free exports carry the watermark. */
+export async function exportVideo(p: Project, canvas: HTMLCanvasElement, quality: 720 | 1080, watermark: boolean, progress: (f: number) => void, cancelled: () => boolean): Promise<Blob | null> {
   await audio().resume();
   await prepare(p);
   const { w, h } = size(p);
   canvas.width = (w * quality) / 720; canvas.height = (h * quality) / 720;
   const c = canvas.getContext('2d')!;
   const duration = totalDuration(p);
-  const frame = (t: number) => renderAt(c, p, t, mouths);
+  const frame = (t: number) => { renderAt(c, p, t, mouths); if (watermark) drawWatermark(c); };
   frame(0);
 
   const out = audio().createMediaStreamDestination();

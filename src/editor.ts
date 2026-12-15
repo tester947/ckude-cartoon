@@ -14,6 +14,9 @@ import { faceButtons, faceTouch, movable } from './face.ts';
 import { SOUNDS } from './sounds.ts';
 import { saveMedia, saveProject } from './store.ts';
 import { exportVideo, shareVideo } from './video.ts';
+import { afterExport, banner } from './ads.ts';
+import { isPremium } from './premium.ts';
+import { upgradeSheet } from './upgrade.ts';
 import { LIBRARY, myCharacters, type Character } from './characters.ts';
 import { characterEditor, gallery, portrait } from './studio.ts';
 import { armShift } from './species.ts';
@@ -27,6 +30,7 @@ const SECTIONS = [['add', '➕', 'Add'], ['edit', '✏️', 'Edit'], ['face', '�
 type Section = (typeof SECTIONS)[number][0];
 
 export function editor(start: Project, exit: () => void) {
+  banner(null);
   let project = start;
   let index = 0;
   let selected: string | undefined;
@@ -445,12 +449,15 @@ export function editor(start: Project, exit: () => void) {
     unloadModel(); // making a video needs the memory
     const quality = h('select', {}, h('option', { value: '720' }, '720p (smaller, faster)'), h('option', { value: '1080' }, '1080p (sharper)'));
     const out = h('canvas');
-    const status = h('p', {}, `${project.format} · ${totalDuration(project)}s · ${project.fps} fps. No watermark.`);
+    const info = () => `${project.format} · ${totalDuration(project)}s · ${project.fps} fps. ${isPremium() ? 'No watermark.' : 'Free videos carry the ToonMaker watermark.'}`;
+    const status = h('p', {}, info());
+    let exported = false; // a video was finished, so a full-screen ad may follow when this is closed
     const actions = h('div', { className: 'row' });
     const overlay = h('div', { className: 'overlay' }, out, field('Quality', quality), status, actions);
     const release = onBack(() => (running ? (cancel = true) : close()));
     let running = false;
-    const close = () => { overlay.remove(); busy = false; release(); refresh(); };
+    const close = () => { overlay.remove(); busy = false; release(); refresh(); if (exported) afterExport(); };
+    const remove = () => upgradeSheet(() => { if (isPremium() && !running) idle(true); });
     let cancel = false;
     const run = async () => {
       cancel = false; running = true;
@@ -459,15 +466,23 @@ export function editor(start: Project, exit: () => void) {
       quality.parentElement!.hidden = true;
       status.after(bar);
       actions.replaceChildren(button('Cancel', () => (cancel = true)));
-      const blob = await exportVideo(project, out, Number(quality.value) as 720 | 1080, (f) => (bar.value = f), () => cancel).catch(() => null);
+      const marked = !isPremium();
+      const blob = await exportVideo(project, out, Number(quality.value) as 720 | 1080, marked, (f: number) => (bar.value = f), () => cancel).catch(() => null);
       running = false;
       bar.remove();
-      status.textContent = blob ? `Ready: ${(blob.size / 1e6).toFixed(1)} MB` : 'Video was not finished. Your project is unchanged.';
-      actions.replaceChildren(button('Close', close), blob ? button('Save / Share', () => {
+      if (blob) exported = true;
+      status.textContent = blob ? `Ready: ${(blob.size / 1e6).toFixed(1)} MB${marked ? ', with the ToonMaker watermark' : ''}` : 'Video was not finished. Your project is unchanged.';
+      actions.replaceChildren(button('Close', close), ...(blob && marked ? [button('Remove watermark', remove)] : []), blob ? button('Save / Share', () => {
         shareVideo(blob, project.name).catch(() => { status.textContent = 'Saving or sharing did not finish. Try again.'; });
       }, 'primary') : button('Try again', run, 'primary'));
     };
-    actions.append(button('Close', close), button('Make video', run, 'primary'));
+    /** Back to the start, after Premium began while this was open. */
+    const idle = (again = false) => {
+      quality.parentElement!.hidden = false;
+      status.textContent = again ? 'You are Premium now. Make the video again to leave the watermark out.' : info();
+      actions.replaceChildren(button('Close', close), ...(isPremium() ? [] : [button('Remove watermark', remove)]), button('Make video', run, 'primary'));
+    };
+    idle();
     root.append(overlay);
     busy = true;
   }

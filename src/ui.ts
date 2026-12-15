@@ -40,10 +40,12 @@ export function onBack(close: () => void) {
 }
 
 /** A small panel that slides up from the bottom, for choices that don't need their own buttons on screen. */
-export function sheet(title: string, ...kids: HTMLElement[]) {
+export const sheet = (title: string, ...kids: HTMLElement[]) => sheetThen(title, undefined, ...kids);
+/** A sheet that tells you when it has been closed, however it was closed. */
+export function sheetThen(title: string, closed: (() => void) | undefined, ...kids: HTMLElement[]) {
   const back = h('div', { className: 'sheetback' });
   const release = onBack(() => close());
-  const close = () => { back.remove(); release(); };
+  const close = () => { if (!back.isConnected) return; back.remove(); release(); closed?.(); };
   back.onclick = (e) => { if (e.target === back) close(); };
   back.append(h('div', { className: 'sheet' }, h('header', {}, h('h2', { className: 'grow' }, title), button('✕', close, 'icon', 'Close')), ...kids));
   root.append(back);

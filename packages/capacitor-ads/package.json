@@ -1,0 +1,8 @@
+{
+  "name": "capacitor-ads",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Google AdMob banner and full-screen ads, with the user-consent form",
+  "capacitor": { "android": { "src": "android" } },
+  "peerDependencies": { "@capacitor/core": ">=9.0.0" }
+}

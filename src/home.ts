@@ -7,6 +7,9 @@ import { characterEditor, gallery, portrait } from './studio.ts';
 import { editor } from './editor.ts';
 import { avatar, settings } from './settings.ts';
 import { loadProfile } from './profile.ts';
+import { banner } from './ads.ts';
+import { isPremium } from './premium.ts';
+import { upgradeSheet } from './upgrade.ts';
 import { button, h, orient, root, sheet, tile } from './ui.ts';
 
 const SHAPES: Record<Format, [string, string]> = { '9:16': ['📱', 'Short video'], '16:9': ['🖥️', 'Landscape video'], '1:1': ['🔲', 'Square video'] };
@@ -52,7 +55,9 @@ export async function home() {
       return h('button', { type: 'button', className: 'thumb', onclick: () => characterEditor(c, () => home()) }, canvas, c.name);
     }))] : []),
     h('h3', {}, 'My videos'), list,
-    h('p', { className: 'note' }, `${LIBRARY.length} ready-made characters. Your cartoons stay on this phone and it works offline. No account needed, no watermark.`)));
+    ...(isPremium() ? [] : [button('⭐ Go Premium: no ads, no watermark', () => upgradeSheet(home), 'big', 'Go Premium')]),
+    h('p', { className: 'note' }, `${LIBRARY.length} ready-made characters. Your cartoons stay on this phone and it works offline. No account needed. ${isPremium() ? 'Premium: no ads, no watermark.' : 'Free: shows ads, and exported videos carry the ToonMaker watermark.'}`)));
+  banner('home');
 }
 
 function wizard(format: Format, n: number) {

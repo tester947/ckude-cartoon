@@ -24,6 +24,20 @@ jobs:
       - run: npx cap add android
       - name: Add the app icon and splash screen
         run: cp -r android-res/. android/app/src/main/res/
+      # Real AdMob IDs come from repository variables (Settings > Secrets and variables > Actions > Variables).
+      # They are not secret (they are inside every APK). Without them, Google's test ads are used.
+      - name: Use the AdMob IDs
+        env:
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          ADMOB_BANNER_ID: ${{ vars.ADMOB_BANNER_ID }}
+          ADMOB_INTERSTITIAL_ID: ${{ vars.ADMOB_INTERSTITIAL_ID }}
+        run: |
+          if [ -n "$ADMOB_APP_ID" ] && [ -n "$ADMOB_BANNER_ID" ] && [ -n "$ADMOB_INTERSTITIAL_ID" ]; then
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <string name="admob_app_id" translatable="false">%s</string>\n  <string name="admob_banner_id" translatable="false">%s</string>\n  <string name="admob_interstitial_id" translatable="false">%s</string>\n</resources>\n' "$ADMOB_APP_ID" "$ADMOB_BANNER_ID" "$ADMOB_INTERSTITIAL_ID" > android/app/src/main/res/values/ads.xml
+            echo "Using the real AdMob IDs."
+          else
+            echo "::warning::No AdMob variables, so this build shows Google TEST ads only. See docs/MONETIZATION.md."
+          fi
       # The on-device AI library needs a newer Kotlin than the project template brings.
       - name: Set Kotlin version
         run: sed -i "s#^\( *\)classpath .com.android.tools.build:gradle.*#&\n\1classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.21'#" android/build.gradle && grep -q kotlin-gradle-plugin android/build.gradle

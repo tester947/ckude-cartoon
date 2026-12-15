@@ -6,6 +6,10 @@ import { DELETE_ACCOUNT_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from './con
 import { localAi } from './ai/engine.ts';
 import { wipeStore } from './store.ts';
 import { button, h, onBack, pickFile, root, row, sheet } from './ui.ts';
+import { banner, privacyChoicesNeeded, showPrivacyChoices } from './ads.ts';
+import { currentPlan, isPremium, manageSubscription, onPremium, refreshPremium } from './premium.ts';
+import { priceLine } from './monetization.ts';
+import { upgradeSheet } from './upgrade.ts';
 import { clearProfile, filled, loadProfile, saveProfile, validEmail, type Profile } from './profile.ts';
 
 const openPage = (url: string) => { window.open(url, '_blank'); };
@@ -66,14 +70,37 @@ function profileForm() {
   };
 }
 
+/** Free or Premium, with the way to change it. */
+function premiumSection() {
+  const box = h('div', { className: 'group' });
+  const show = () => {
+    const mine = isPremium();
+    box.replaceChildren(
+      h('strong', {}, mine ? '⭐ Premium is active' : 'Free plan'),
+      h('p', {}, mine ? 'No ads and no watermark on your videos.' : 'Ads are shown, and exported videos carry the ToonMaker watermark.'),
+      ...(mine
+        ? [button('Manage subscription', () => manageSubscription().catch((e) => alert((e as Error).message)), 'big')]
+        : [button(`⭐ Go Premium · ${priceLine(currentPlan().price, currentPlan().period)}`, () => upgradeSheet(show), 'primary big', 'Go Premium'),
+          button('Restore purchase', async () => { await refreshPremium(); show(); if (!isPremium()) alert('No active Premium subscription was found for this Google account.'); }, 'big')]),
+      ...(privacyChoicesNeeded() ? [button('Ad privacy choices', () => showPrivacyChoices().then(show).catch(() => {}), 'big')] : []));
+  };
+  show();
+  refreshPremium().then(show);
+  return { box, show };
+}
+
 export async function settings(back: () => void) {
-  const leave = () => { release(); back(); };
+  banner(null);
+  const leave = () => { stopWatching(); release(); back(); };
+  const premium = premiumSection();
+  const stopWatching = onPremium(premium.show);
   const release = onBack(leave);
   const who = h('div', { className: 'group' }, h('p', {}, 'Checking…'));
   const about = h('p', {}, `Version ${version}`);
   const profile = profileForm();
   root.replaceChildren(h('div', { className: 'home settings' },
     h('header', {}, button('‹', leave, 'icon', 'Back'), h('h1', {}, 'Settings')),
+    h('h3', {}, 'ToonMaker Premium'), premium.box,
     h('h3', {}, 'My profile'), profile.box,
     h('h3', {}, 'Account'), who,
     h('h3', {}, 'Legal'),

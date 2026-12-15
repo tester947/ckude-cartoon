@@ -59,7 +59,7 @@ They name **Raheem mohamad** and **rmshm6@gmail.com**, and are dated 14 December
 | Spoken lines | If a voice is made | The phone's text-to-speech engine, which may use online voices |
 | Videos | When the user taps Save / Share | Wherever the user sends them |
 
-There are no ads and no analytics.
+The Free plan shows Google AdMob ads (advertising ID, IP address, device information) and the Premium subscription is paid through Google Play. There is no other analytics. See `docs/MONETIZATION.md` for the matching Play Console declarations.
 
 ## 5. Play Console, step by step
 
@@ -67,7 +67,7 @@ There are no ads and no analytics.
 2. **Create app:** name `ToonMaker AI`, app, free.
 3. **App content** (left menu, under Policy):
    - **Privacy policy:** the URL above.
-   - **Ads:** No.
+   - **Ads:** Yes (Google AdMob). See `docs/MONETIZATION.md` for Advertising ID (Yes), Data safety and the subscription.
    - **App access:** all features available without an account.
    - **Content rating:** answer the questionnaire. Users make their own content, and it is not shared inside the app.
    - **Target audience:** choose the ages you really mean. If children are included, Google's Families rules apply, including to sign-in and the AI helper.
