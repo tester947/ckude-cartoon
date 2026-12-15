@@ -4,6 +4,7 @@ import { faceButtons, faceTouch, movable, placing } from './face.ts';
 import { CATEGORIES, CLOTHES, FURS, HAIRS, LIBRARY, SKINS, deleteCharacter, favourites, myCharacters, randomLook, saveCharacter, search, toggleFavourite, type Character } from './characters.ts';
 import { button, chips, h, onBack, root, row, sheet } from './ui.ts';
 import { shareVideo } from './video.ts';
+import { banner } from './ads.ts';
 
 /** Draws a character to fill a canvas, either the whole body or a close view of the head. */
 export function portrait(canvas: HTMLCanvasElement, look: Look, view: 'full' | 'head' = 'full', face: Face = 'neutral', pose: Pose = 'stand', t = 0, flip = false) {
@@ -28,6 +29,7 @@ const picture = (look: Look, w: number, ht: number, view: 'full' | 'head' = 'ful
  * without it, tapping opens the character to change it.
  */
 export function gallery(pick?: (c: Character) => void, closed?: () => void) {
+  banner(null);
   let category = 'All', words = '';
   const grid = h('div', { className: 'grid' });
   const filters = h('div');
@@ -88,6 +90,7 @@ const STYLES: [string, Partial<Look>][] = [
 
 /** Changes a copy of a character. `done` gets the saved character, or null if nothing was saved. */
 export function characterEditor(source: Character | null, done: (saved: Character | null) => void) {
+  banner(null);
   const creating = !source;
   const start: Look = source ? structuredClone(source.look) : { skin: '#e0ac69', hair: '#1f1308', shirt: '#3a86ff', pants: '#1d3557', hairStyle: 'short', outfit: 'shirt' };
   let look: Look = structuredClone(start);

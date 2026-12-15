@@ -74,3 +74,7 @@ Pages: https://tester947.github.io/ckude-cartoon/ · Guide: [docs/PLAY_STORE.md]
 - **Face** (bottom bar of the animation screen): drag or use arrows to move and resize a character's eyes, nose and lips, for the whole video or animated to the time on the slider.
 - **Sound:** open a recording or imported sound and pick Child, Young, Old age, Deep or Robot, or slide the pitch. The length stays the same.
 - **Settings › My profile:** name, email and picture, kept on the phone.
+
+## Free and Premium
+
+Free: unlimited editing and exports, ToonMaker AI watermark on videos, Google AdMob ads (a banner on the home screen, and one full-screen ad after an export, at most every 4 minutes). Premium: ₹55 per month through Google Play Billing, no ads and no watermark. Setup, testing and Play Console declarations: [docs/MONETIZATION.md](docs/MONETIZATION.md).

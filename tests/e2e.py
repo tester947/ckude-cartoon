@@ -91,10 +91,19 @@ with sync_playwright() as p:
     b('Back').click(); b('Video 1').wait_for() if False else b('Open Video 1').wait_for()
     page.reload(); b('Open Video 1').click()
     assert page.locator('.marks .voice').count() == 1, 'project survived reload'
-    b('Export').click(); b('Make video').click(); b('Save / Share').wait_for(timeout=60000)
+    b('Export').click(); page.get_by_text('Free videos carry the ToonMaker watermark').wait_for()
+    b('Make video').click(); b('Save / Share').wait_for(timeout=60000)
+    page.get_by_text('with the ToonMaker watermark').wait_for()
     with page.expect_download() as d: b('Save / Share').click()
     video = out / ('short-' + d.value.suggested_filename); d.value.save_as(video)
-    b('Close').click(); b('Back').click()
+    # The way to remove it: the Premium offer. A browser cannot buy, so Subscribe stays off.
+    b('Remove watermark').click(); page.get_by_text('No ToonMaker watermark on exported videos').wait_for(); shot('premium-offer')
+    assert page.get_by_role('button', name='Subscribe · ₹55 per month').is_disabled()
+    page.get_by_text('charged to your Google Play account').wait_for()
+    b('Close').last.click(); b('Close').click(); b('Back').click()
+    page.get_by_role('button', name='Go Premium').wait_for()
+    assert page.get_by_role('button', name='Go Premium').count() == 1
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ad-space')").strip() in ('', '0px')
 
     # A landscape video: asks to turn the phone, then edits sideways.
     b('Landscape video').click(); b('Start with a sample story').click()
@@ -115,6 +124,34 @@ with sync_playwright() as p:
     b('Close').click(); b('Back').click()
     page.set_viewport_size(upright)
     b('Options for Video 2').click(); b('🗑️ Delete').click(); count('.card', 1); shot('home-after')
+    # Settings, Free: shows the plan and the Premium button.
+    b('Settings').click(); page.get_by_text('Free plan').wait_for(); b('Go Premium').first.wait_for(); shot('settings-free'); b('Back').click()
+    # Premium: no watermark, no offers.
+    page.evaluate("localStorage.setItem('premium', JSON.stringify({premium: true, at: Date.now()}))"); page.reload()
+    assert page.get_by_role('button', name='Go Premium').count() == 0
+    b('Settings').click(); page.get_by_text('Premium is active').wait_for(); shot('settings-premium'); b('Back').click()
+    b('Open Video 1').click(); b('Export').click(); page.get_by_text('No watermark.').wait_for()
+    b('Make video').click(); b('Save / Share').wait_for(timeout=60000)
+    assert page.get_by_text('with the ToonMaker watermark').count() == 0 and page.get_by_role('button', name='Remove watermark').count() == 0
+    with page.expect_download() as d: b('Save / Share').click()
+    clean = out / ('premium-' + d.value.suggested_filename); d.value.save_as(clean)
+    b('Close').click(); b('Back').click()
+    # An expired answer is not believed: Free again after the offline week.
+    page.evaluate("localStorage.setItem('premium', JSON.stringify({premium: true, at: Date.now() - 8 * 86400000}))"); page.reload()
+    assert page.get_by_role('button', name='Go Premium').count() == 1
+    # The two videos at the same moment differ only where the mark is.
+    import subprocess; from PIL import Image, ImageChops, ImageStat
+    def still(v):
+        png = out / (v.name + '.png')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(v), '-ss', '2', '-frames:v', '1', str(png)], check=True)
+        return Image.open(png).convert('RGB')
+    free_frame, clean_frame = still(video), still(clean)
+    W, H = free_frame.size
+    def change(box): return sum(ImageStat.Stat(ImageChops.difference(free_frame.crop(box), clean_frame.crop(box))).mean) / 3
+    mark, control = change((int(W * .45), int(H * .86), W, H)), change((0, int(H * .9), int(W * .3), H))
+    print('watermark change', round(mark, 1), 'elsewhere', round(control, 1))
+    assert mark > 4 and mark > 3 * control, 'the Free video has the mark and the Premium one does not'
+    free_frame.crop((int(W * .4), int(H * .8), W, H)).save(out / 'watermark-crop.png')
     # The AI helper with simple requests (a browser has no model): preview, apply, one-step undo.
     b('Short video').click(); b('Start blank').click(); b('AI helper').click()
     page.get_by_label('What should happen?').fill('Add a rabbit in a garden, make it jump three times and look happy')

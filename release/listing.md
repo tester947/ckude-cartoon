@@ -38,7 +38,11 @@ SHARE
 AI HELPER (optional)
 Type what should happen and review the changes before applying them. Simple requests work right away. For free-form requests you can download an AI model (about 2.6 GB) that runs on your phone; it needs a phone with 6 GB of memory or more.
 
-No account is needed and there are no ads. Your cartoons stay on your phone.
+No account is needed. Your cartoons stay on your phone.
+
+FREE AND PREMIUM
+Free: make and export videos with a small ToonMaker AI watermark; contains ads.
+Premium (₹55 per month, auto-renewing, cancel any time in Google Play): no ads and no watermark.
 ```
 
 **Release notes** (500 max)
