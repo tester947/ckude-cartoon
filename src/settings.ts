@@ -6,7 +6,7 @@ import { DELETE_ACCOUNT_URL, PRIVACY_URL, SUPPORT_EMAIL, TERMS_URL } from './con
 import { localAi } from './ai/engine.ts';
 import { wipeStore } from './store.ts';
 import { button, h, onBack, pickFile, root, row, sheet } from './ui.ts';
-import { banner, privacyChoicesNeeded, showPrivacyChoices } from './ads.ts';
+import { adStatus, banner, privacyChoicesNeeded, showPrivacyChoices } from './ads.ts';
 import { currentPlan, isPremium, manageSubscription, onPremium, refreshPremium } from './premium.ts';
 import { priceLine } from './monetization.ts';
 import { upgradeSheet } from './upgrade.ts';
@@ -83,6 +83,7 @@ function premiumSection() {
         : [button(`⭐ Go Premium · ${priceLine(currentPlan().price, currentPlan().period)}`, () => upgradeSheet(show), 'primary big', 'Go Premium'),
           button('Restore purchase', async () => { await refreshPremium(); show(); if (!isPremium()) alert('No active Premium subscription was found for this Google account.'); }, 'big')]),
       ...(privacyChoicesNeeded() ? [button('Ad privacy choices', () => showPrivacyChoices().then(show).catch(() => {}), 'big')] : []));
+    if (!mine) adStatus().then((line) => { if (line && !isPremium()) box.append(h('p', { className: 'fine' }, 'Ads: ' + line)); });
   };
   show();
   refreshPremium().then(show);

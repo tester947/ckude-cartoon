@@ -36,6 +36,8 @@ class AdsPlugin : Plugin() {
     private var banner: AdView? = null
     private var full: InterstitialAd? = null
     private var loadingFull = false
+    private var bannerNote = "not asked for yet"
+    private var fullNote = "not asked for yet"
 
     private fun text(name: String): String? {
         val id = context.resources.getIdentifier(name, "string", context.packageName)
@@ -69,6 +71,18 @@ class AdsPlugin : Plugin() {
         }
     }
 
+    /** What the ads are doing, in words, so a missing ad can be explained instead of guessed at. */
+    @PluginMethod
+    fun status(call: PluginCall) {
+        val s = JSObject()
+        s.put("started", started)
+        s.put("canRequestAds", consent.canRequestAds())
+        s.put("banner", bannerNote)
+        s.put("fullScreen", fullNote)
+        s.put("realIds", !(text("admob_banner_id") ?: "").startsWith("ca-app-pub-3940256099942544"))
+        call.resolve(s)
+    }
+
     /** Lets the user change their ad choices again. Needed where the law requires it. */
     @PluginMethod
     fun privacyOptions(call: PluginCall) {
@@ -98,11 +112,13 @@ class AdsPlugin : Plugin() {
             view.setAdSize(size)
             view.adUnitId = text("admob_banner_id") ?: return@runOnUiThread call.resolve(JSObject().put("height", 0))
             view.adListener = object : AdListener() {
-                override fun onAdFailedToLoad(error: LoadAdError) { notifyListeners("bannerFailed", JSObject().put("message", error.message)) }
+                override fun onAdLoaded() { bannerNote = "loaded" }
+                override fun onAdFailedToLoad(error: LoadAdError) { bannerNote = "failed: ${error.message} (code ${error.code})"; notifyListeners("bannerFailed", JSObject().put("message", error.message)) }
             }
             val place = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             place.bottomMargin = margin
             activity.addContentView(view, place)
+            bannerNote = "loading"
             view.loadAd(AdRequest.Builder().build())
             banner = view
             call.resolve(JSObject().put("height", height / density))
@@ -132,8 +148,8 @@ class AdsPlugin : Plugin() {
         val unit = text("admob_interstitial_id") ?: return
         loadingFull = true
         InterstitialAd.load(context, unit, AdRequest.Builder().build(), object : InterstitialAdLoadCallback() {
-            override fun onAdLoaded(ad: InterstitialAd) { full = ad; loadingFull = false }
-            override fun onAdFailedToLoad(error: LoadAdError) { full = null; loadingFull = false }
+            override fun onAdLoaded(ad: InterstitialAd) { full = ad; loadingFull = false; fullNote = "ready" }
+            override fun onAdFailedToLoad(error: LoadAdError) { full = null; loadingFull = false; fullNote = "failed: ${error.message} (code ${error.code})" }
         })
     }
 

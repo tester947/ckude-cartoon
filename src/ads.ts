@@ -6,6 +6,7 @@ import { isPremium, onPremium } from './premium.ts';
 interface State { canRequestAds: boolean; privacyOptionsRequired: boolean }
 interface Ads {
   start(): Promise<State>;
+  status(): Promise<{ started: boolean; canRequestAds: boolean; banner: string; fullScreen: string; realIds: boolean }>;
   privacyOptions(): Promise<State>;
   showBanner(): Promise<{ height: number }>;
   hideBanner(): Promise<void>;
@@ -17,7 +18,7 @@ const native = Capacitor.isNativePlatform();
 const none: State = { canRequestAds: false, privacyOptionsRequired: false };
 const ads = registerPlugin<Ads>('Ads', {
   web: {
-    start: async () => none, privacyOptions: async () => none, showBanner: async () => ({ height: 0 }),
+    start: async () => none, status: async () => ({ started: false, canRequestAds: false, banner: 'web', fullScreen: 'web', realIds: false }), privacyOptions: async () => none, showBanner: async () => ({ height: 0 }),
     hideBanner: async () => {}, removeAll: async () => {}, prepareFullScreen: async () => {}, showFullScreen: async () => ({ shown: false }),
   },
 });
@@ -70,3 +71,12 @@ onPremium(() => {
   if (isPremium()) { reserve(0); ads.removeAll().catch(() => {}); }
   else startAds().then(place);
 });
+
+/** A plain-words line about the ads, shown in Settings so a missing ad can be explained. */
+export async function adStatus(): Promise<string> {
+  if (!native) return '';
+  try {
+    const s = await ads.status();
+    return `${s.realIds ? 'Your AdMob ads' : 'Google test ads'} · ${s.started ? 'started' : s.canRequestAds ? 'not started' : 'waiting for consent'} · banner ${s.banner} · full-screen ${s.fullScreen}`;
+  } catch { return ''; }
+}
