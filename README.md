@@ -33,18 +33,19 @@ This is a test build (debug signed), not one for the Play Store.
 
 ## AI helper (✨ in the editor)
 
-Say what should happen in English or Telugu. The app lists the changes, and nothing changes until you press **Apply**. One **Undo** reverses the whole request.
+Say in English what should happen. The app lists the changes, and nothing changes until you press **Apply**. One **Undo** reverses the whole request.
 
-- **Simple requests work at once**, with no model: adding characters and things, backgrounds, actions, faces, speech in "quotes", new scenes, zoom.
-  Example: `Add a rabbit in a garden, make it jump three times and look happy` or `కుందేలు తోటలో మూడు సార్లు దూకాలి`
-- **Free-form requests** need a model on the phone. Open **AI model** in the helper and either download Gemma 4 E2B (about 2.6 GB, Wi-Fi by default) or choose a `.litertlm` file you downloaded yourself.
-  [Gemma 3 1B](https://huggingface.co/litert-community/Gemma3-1B-IT) is smaller (about 530 MB); accept its licence on that page, download the `.litertlm` file, then use **Choose file**.
-- **Voices** come from the phone's own speech engine. For Telugu, install the Telugu voice in the phone's text-to-speech settings.
+- **Simple requests work at once**, with no model: adding characters and things, backgrounds, actions, faces, speech in "quotes", new scenes, zoom, camera pan.
+  Example: `Add a rabbit in a garden, make it jump three times and look happy`. (These built-in rules also still understand some Telugu.)
+- **Free-form requests** need a model on the phone. Open **AI model** in the helper and download **Qwen3 0.6B** (about 350 MB, suits most phones) or **Gemma 4 E2B** (about 2.6 GB, 6 GB+ phones), or choose a `.litertlm` file you downloaded yourself. Downloads use Wi-Fi by default and are checked with SHA-256.
+- **A whole cartoon from one request**: tick *Make a whole cartoon* (it ticks itself for requests like `Create a 1-minute funny cartoon about a tomato and brinjal becoming friends`). The model plans the story, then writes each scene; you see a storyboard with every line before applying it.
+- **Test a model** on your phone from the AI model settings: 30 requests and 2 stories, with a score and the time taken.
+- **Voices** come from the phone's own speech engine.
 - Words and projects stay on the phone. The internet is only used to download the model.
 
 After a download finishes, open the helper again if it was closed, so the file can be checked.
 
-**Not yet tried on a real phone:** model speed and memory use, how well it follows Telugu, and the phone's voices.
+**Not yet tried on a real phone:** model speed and memory use, answer quality, and the phone's voices. Examples and test prompts are in [ai-training/](ai-training/README.md).
 
 ## Character and object library
 

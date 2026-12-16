@@ -1,5 +1,7 @@
 # ToonMaker AI: on-device assistant blueprint
 
+> **16 December 2026:** the AI is now English only, with Qwen3 0.6B as the small default model and whole-cartoon planning (`src/ai/story.ts`). See [ai-training/README.md](../ai-training/README.md). The rest of this page is the earlier plan.
+
 > **Status on `new-feature-ai`:** the first version is built. See "AI helper" in the README for what works and what still needs testing on a phone. The text below is the original plan.
 
 12 December 2026. Based on the implementation plan and the `android-app-updates` branch at `46659d7` (9 tests and the web build pass; its APK build passed).

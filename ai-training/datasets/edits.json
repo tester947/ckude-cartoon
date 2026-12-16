@@ -1,0 +1,22 @@
+[
+{"id":"edit_001","task":"edit","prompt":"Add a tomato in the garden and make it wave","target":[{"do":"set_background","background":"garden"},{"do":"add_character","name":"Tomato"},{"do":"animate","target":"Tomato","pose":"wave","times":2}]},
+{"id":"edit_002","task":"edit","prompt":"Brinjal walks to the right looking worried","scene":{"characters":["Brinjal"]},"target":[{"do":"set_face","target":"Brinjal","face":"worried"},{"do":"move","target":"Brinjal","to":"right"}]},
+{"id":"edit_003","task":"edit","prompt":"The teacher says good morning to the children","target":[{"do":"add_character","name":"Teacher"},{"do":"say","target":"Teacher","text":"Good morning, children!"}]},
+{"id":"edit_004","task":"edit","prompt":"Make the rabbit dance happily for 4 seconds","scene":{"characters":["Bunny"]},"target":[{"do":"set_face","target":"Bunny","face":"happy"},{"do":"animate","target":"Bunny","pose":"dance","seconds":4}]},
+{"id":"edit_005","task":"edit","prompt":"Add a school bus that drives off to the left","target":[{"do":"add_prop","prop":"bus","at":"right"},{"do":"move","target":"bus","to":"off_left","seconds":3}]},
+{"id":"edit_006","task":"edit","prompt":"Change the background to a classroom","target":[{"do":"set_background","background":"school"}]},
+{"id":"edit_007","task":"edit","prompt":"Add another scene at the beach that lasts 8 seconds","target":[{"do":"new_scene","background":"beach","seconds":8,"transition":"fade"}]},
+{"id":"edit_008","task":"edit","prompt":"Zoom in on the lion when it gets angry","scene":{"characters":["Lion"]},"target":[{"do":"set_face","target":"Lion","face":"angry"},{"do":"camera","zoom":1.8,"target":"Lion"}]},
+{"id":"edit_009","task":"edit","prompt":"Play some funny music","target":[{"do":"sound","name":"funny tune"}]},
+{"id":"edit_010","task":"edit","prompt":"The cat jumps three times and laughs","scene":{"characters":["Mimi Cat"]},"target":[{"do":"animate","target":"Mimi Cat","pose":"jump","times":3},{"do":"set_face","target":"Mimi Cat","face":"laughing"}]},
+{"id":"edit_011","task":"edit","prompt":"Make the doctor bigger and put a table next to her","scene":{"characters":["Doctor Neha"]},"target":[{"do":"resize","target":"Doctor","by":1.3},{"do":"add_prop","prop":"table","at":"right"}]},
+{"id":"edit_012","task":"edit","prompt":"Pan the camera to the right slowly","target":[{"do":"pan","to":"right","seconds":4}]},
+{"id":"edit_013","task":"edit","prompt":"Show the title Best Friends at the start","target":[{"do":"text","kind":"title","text":"Best Friends","start":0,"end":3}]},
+{"id":"edit_014","task":"edit","prompt":"The dog falls down and cries","scene":{"characters":["Bruno Dog"]},"target":[{"do":"animate","target":"Bruno Dog","pose":"fall"},{"do":"set_face","target":"Bruno Dog","face":"crying"}]},
+{"id":"edit_015","task":"edit","prompt":"Elephant sleeps under a tree at night","target":[{"do":"set_background","background":"night"},{"do":"add_prop","prop":"tree","at":"center"},{"do":"add_character","name":"Elephant","at":"left"},{"do":"animate","target":"Elephant","pose":"sleep","seconds":4}]},
+{"id":"edit_016","task":"edit","prompt":"Give Ravi a blue shirt","scene":{"characters":["Ravi"]},"target":[{"do":"customize","target":"Ravi","part":"shirt","value":"blue"}]},
+{"id":"edit_017","task":"edit","prompt":"Remove the car","scene":{"props":["car"]},"target":[{"do":"remove","target":"car"}]},
+{"id":"edit_018","task":"edit","prompt":"Potato and carrot clap together","scene":{"characters":["Potato","Carrot"]},"target":[{"do":"animate","target":"Potato","pose":"clap","times":3},{"do":"animate","target":"Carrot","pose":"clap","times":3,"start":0}]},
+{"id":"edit_019","task":"edit","prompt":"Add a boing sound when the monkey jumps","scene":{"characters":["Monkey"]},"target":[{"do":"animate","target":"Monkey","pose":"jump"},{"do":"sound","name":"boing"}]},
+{"id":"edit_020","task":"edit","prompt":"Mango says I am the king of fruits and cheers","scene":{"characters":["Mango"]},"target":[{"do":"say","target":"Mango","text":"I am the king of fruits!"},{"do":"animate","target":"Mango","pose":"cheer"}]}
+]

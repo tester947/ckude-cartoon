@@ -1,6 +1,6 @@
 /** Carries out actions on a copy of the project, so a failed request changes nothing. */
 import {
-  PARTS, THING_POSES, bodyScale, clamp, copyScene, newScene, reorder, sample, setCameraKey, setKey, size, snap, uid,
+  PARTS, THING_POSES, bodyScale, clamp, copyScene, newScene, reorder, sample, sampleCamera, setCameraKey, setKey, size, snap, uid,
   type Actor, type Face, type Look, type Part, type Pose, type Project, type Scene, type Transition,
 } from '../model.ts';
 import { CLOTHES, HAIRS, type Character } from '../characters.ts';
@@ -226,6 +226,19 @@ export function applyActions(source: Project, at: { index: number; selected?: st
         const x = focus?.x ?? w / 2, y = focus ? focus.y - 250 * focus.scale : h / 2;
         setCameraKey(scene, start, { zoom, x: clamp(x, w / 2 / zoom, w - w / 2 / zoom), y: clamp(y, h / 2 / zoom, h - h / 2 / zoom) }, w, h);
         out.summary.push(`Camera zoom ${zoom}× at ${start}s`);
+        break;
+      }
+      case 'pan': {
+        // Panning needs a zoomed-in view; a full view has nowhere to move.
+        const start = snap(act.start ?? 0), end = snap(start + (act.seconds || 3));
+        const zoom = clamp(act.zoom ?? Math.max(sampleCamera(scene, start, w, h).zoom, 1.6), 1.2, 4);
+        const fit = (x: number) => clamp(x, w / 2 / zoom, w - w / 2 / zoom);
+        need(end);
+        setCameraKey(scene, start, { zoom }, w, h);
+        const from = sampleCamera(scene, start, w, h);
+        setCameraKey(scene, start, { x: fit(from.x), y: clamp(from.y, h / 2 / zoom, h - h / 2 / zoom) }, w, h);
+        setCameraKey(scene, end, { zoom, x: fit(w * X[act.to!]) }, w, h);
+        out.summary.push(`Camera pans ${act.to!.replace('_', ' ')} (${start}s to ${end}s)`);
         break;
       }
       case 'shake':

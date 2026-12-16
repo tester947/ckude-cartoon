@@ -69,6 +69,7 @@ const NEW_SCENE = ['new scene', 'next scene', 'another scene', 'కొత్త 
 const SAY = ['say', 'says', 'said', 'saying', 'చెప్పు', 'చెబు', 'అంటాడు', 'అంటుంది', 'అంటూ', 'cheppu', 'antadu', 'antundi'];
 const MOVE = ['move', 'moves', 'go', 'goes', 'drive', 'drives', 'నడుపు', 'వెళ్ళ', 'వెళ్ల', 'vellu', 'vellali', 'జరుప'];
 const BIGGER = ['bigger', 'larger', 'పెద్ద', 'pedda'], SMALLER = ['smaller', 'చిన్న', 'chinna'];
+const PAN = ['pan', 'pans', 'panning'];
 const ZOOM = ['zoom in', 'zoom', 'జూమ్'], PLAY = ['play', 'preview', 'ప్లే'], EXPORT = ['save video', 'export', 'ఎక్స్‌పోర్ట్'];
 /** Words that carry no instruction. */
 const FILLER = /^(look|looks|looking|feel|feels|and|then|also|please|now|the|a|an|him|her|it|them|he|she|his|make|let|to|in|on|at|with|of|some|is|be|face|expression|scene|background|side|video|times?|seconds?|secs?|for|turns?|లో|చేయాలి|చెయ్యాలి|చేయి|చెయ్యి|ఉండాలి|మరియు|తర్వాత|ఇప్పుడు|ఒక|వైపు|సీన్|వీడియో|సార్లు|సెకన్లు|సెకండ్లు|sarlu|saarlu|oka|vaipu|chesi|chey|cheyi|cheyyi|cheyali|cheyyali)$/i;
@@ -142,7 +143,8 @@ export function understand(request: string, names: string[], present: string[] =
     if (inside(who)) who = match(bare, people);
     if (who) { used.push(who.word.toLowerCase()); subject = who.key; prop = undefined; }
     // "zoom the camera" and "shake the camera" mean the view, not a camera in the picture.
-    const view = /camera|కెమెరా/.test(clause) && (has(clause, ZOOM) || has(clause, POSE.shake));
+    // "pan the camera left" moves the view; "add a pan" is the kitchen pan.
+    const view = /camera|కెమెరా/.test(clause) && (has(clause, ZOOM) || has(clause, POSE.shake) || has(clause, PAN));
     if (view) { prop = undefined; used.push('camera', 'కెమెరా'); }
     let rest = who ? clause.replace(who.word.toLowerCase(), ' ') : clause;
     if (inside(match(rest, BACKGROUND))) rest = bare;
@@ -195,6 +197,7 @@ export function understand(request: string, names: string[], present: string[] =
       else if (place && moving && !added && !thing) push('move', { target: subject ?? 'it', to: place, seconds });
       if (any(BIGGER)) push('resize', { target: subject ?? 'it', by: 1.3 });
       if (any(SMALLER)) push('resize', { target: subject ?? 'it', by: 0.75 });
+      if (view && any(PAN)) push('pan', { to: place ?? 'right', seconds });
       if (any(ZOOM)) push('camera', { zoom: 1.6, target: who?.key ?? prop?.key });
       if (seconds && !newScene && /scene|సీన్/.test(clause)) push('set_duration', { seconds });
     }
