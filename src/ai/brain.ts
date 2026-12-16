@@ -15,7 +15,21 @@ import { localAi, onPhone, speak, type Status } from './engine.ts';
 import { MODELS, type ModelInfo } from './models.ts';
 import { findCharacter } from './words.ts';
 import { designCharacter, lookPrompt, readLook } from './invent.ts';
-import { askedLength, compileStory, missingCast, planPrompt, readPlan, readScene, scenePrompt, type Plan, type SceneBeats } from './story.ts';
+import { ALL_ON, askedLength, compileStory, hasDialogue, keepEvents, literalStory, missingCast, mustShow, planPrompt, readPlan, readScene, scenePrompt, type Plan, type SceneBeats, type StoryOptions } from './story.ts';
+import { everyday, readIntent } from './intent.ts';
+
+/** Leaves out what the user switched off: sounds when audio is off, bubbles when captions are off, lines when both are. */
+export function withOptions(actions: Action[], o: StoryOptions): { actions: Action[]; left: string[] } {
+  const left: string[] = [];
+  const kept = actions.flatMap((a): Action[] => {
+    if (a.do === 'sound' && !o.audio) { left.push('sound'); return []; }
+    if (a.do === 'say' && !hasDialogue(o)) { left.push('speech'); return []; }
+    if (a.do === 'say' && !o.captions) return [{ ...a, bubble: false }];
+    if (a.do === 'text' && !o.captions) { left.push('text'); return []; }
+    return [a];
+  });
+  return { actions: kept, left: [...new Set(left)] };
+}
 
 export interface Understood {
   actions: Action[];
@@ -75,10 +89,10 @@ export function makeBrain() {
   }
 
   /** A change to the current scene: built-in rules first, then the model for anything they did not understand. */
-  async function edit(request: string, project: Project, index: number, tell: Tell): Promise<Understood> {
+  async function edit(request: string, project: Project, index: number, tell: Tell, o: StoryOptions = ALL_ON): Promise<Understood> {
     const scene = project.scenes[index];
     const names = characters.map((c) => c.name);
-    const simple = understand(request, names, scene.actors.filter((a) => a.kind !== 'graphic').map((a) => a.name));
+    const simple = understand(everyday(request), names, scene.actors.filter((a) => a.kind !== 'graphic').map((a) => a.name));
     let actions = simple.actions, note = '';
     if (simple.unknown.length) {
       await refresh();
@@ -92,31 +106,49 @@ export function makeBrain() {
         note = `Not understood: “${simple.unknown.join('”, “')}”. ${onPhone ? 'Download the AI model for free-form requests.' : 'Free-form requests need the AI model, which runs only in the Android app.'}`;
       }
     }
+    const switched = withOptions(actions, o);
+    if (switched.left.length) note = `${note} Left out (${switched.left.join(', ')}) because ${!o.audio && !o.captions ? 'audio and captions are' : !o.audio ? 'audio is' : 'captions are'} off.`.trim();
+    actions = switched.actions;
     const created = await ensure(actions.filter((a) => a.do === 'add_character').map((a) => a.name!), tell);
     return { actions, note, created };
   }
 
-  /** A whole cartoon: a plan, any new characters, then one scene at a time. */
-  async function story(request: string, project: Project, index: number, tell: Tell): Promise<Understood> {
+  /**
+   * A whole cartoon. When the request says plainly who does what ("Ravi drives a bike to school"), the story is built
+   * straight from those words, with no model and nothing added. Otherwise the model plans it, held to the request:
+   * only the characters it names, and every action it names shown.
+   */
+  async function story(request: string, project: Project, index: number, tell: Tell, o: StoryOptions = ALL_ON): Promise<Understood> {
+    const intent = readIntent(request, characters.map((c) => c.name));
+    const reuse = project.scenes[index].actors.length === 0;
+    if (intent.complete) {
+      tell('Building your story from your words…');
+      const { plan, scenes } = literalStory(intent, request, o);
+      if (plan.scenes.length) {
+        const created = await ensure(missingCast(plan, characters), tell);
+        return { actions: compileStory(plan, scenes, reuse, o), note: '', created, story: { plan, scenes } };
+      }
+    }
     await refresh();
     if (!chosen()) throw new Error(onPhone ? 'A whole cartoon needs the AI model. Download it first (Qwen3 0.6B is the small one).' : 'A whole cartoon needs the AI model, which runs only in the Android app.');
     tell('Planning the story on your phone… the first time can take a minute.');
-    const ask = planPrompt(request, characters.map((c) => c.name));
+    const ask = planPrompt(request, characters.map((c) => c.name), intent);
     const plan: Plan = await generate(ask.system, ask.prompt, (reply) => {
-      const { plan, errors } = readPlan(reply, characters, askedLength(request));
+      const { plan, errors } = readPlan(reply, characters, askedLength(request), intent.characters);
       return { value: plan, errors };
     });
     const created = await ensure(missingCast(plan, characters), tell);
     const scenes: SceneBeats[] = [];
     for (let i = 0; i < plan.scenes.length; i++) {
       tell(`Writing scene ${i + 1} of ${plan.scenes.length}: ${plan.scenes[i].summary}`);
-      const s = scenePrompt(plan, i);
+      const s = scenePrompt(plan, i, o, mustShow(intent, plan, i));
       scenes.push(await generate(s.system, s.prompt, (reply) => {
-        const { scene, errors } = readScene(reply, plan, characters);
+        const { scene, errors } = readScene(reply, plan, characters, o);
         return { value: scene, errors };
       }));
     }
-    const actions = compileStory(plan, scenes, project.scenes[index].actors.length === 0);
+    keepEvents(intent, plan, scenes);
+    const actions = compileStory(plan, scenes, reuse, o);
     return { actions, note: '', created, story: { plan, scenes } };
   }
 
@@ -124,7 +156,8 @@ export function makeBrain() {
   const trial = (project: Project, at: { index: number; selected?: string }, actions: Action[]) => applyActions(project, at, actions, characters);
 
   /** Makes the voices and sounds, saves new characters, and returns the changed project. */
-  async function carryOut(project: Project, at: { index: number; selected?: string }, made: Understood, withVoice: boolean, tell: Tell): Promise<{ outcome: Outcome; silent: string }> {
+  async function carryOut(project: Project, at: { index: number; selected?: string }, made: Understood, withVoice: boolean, tell: Tell, o: StoryOptions = ALL_ON): Promise<{ outcome: Outcome; silent: string }> {
+    withVoice = withVoice && o.audio;
     const voices = new Map<string, { id: string; seconds: number }>();
     let silent = '';
     const lines = trial(project, at, made.actions).speech.map((s) => s.text);
@@ -147,7 +180,7 @@ export function makeBrain() {
       const v = voices.get(line.text);
       if (v) clip(line.sceneId, (limit) => newClip(v.id, 'Voice', 'voice', line.start, snap(Math.min(v.seconds, limit - line.start)), line.actorId));
     }
-    for (const effect of outcome.sounds) {
+    for (const effect of o.audio ? outcome.sounds : []) {
       const sound = SOUNDS[effect.name], id = uid();
       await saveMedia(id, sound.make());
       clip(effect.sceneId, (limit) => newClip(id, effect.name, sound.track, effect.start,

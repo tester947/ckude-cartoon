@@ -3,6 +3,7 @@ import type { Action, Verb } from './actions.ts';
 import { CHARACTER_WORDS } from './words.ts';
 import { THINGS, VEHICLES, thingName } from '../props.ts';
 import { actionIn } from '../library/actions.ts';
+import { motionOf } from '../motions.ts';
 
 type Table = Record<string, string[]>;
 const POSE: Table = {
@@ -166,7 +167,7 @@ export function understand(request: string, names: string[], present: string[] =
       const specific = !!library && library.size > 1;
       const face = find(FACE, rest), pose = specific ? undefined : find(POSE, rest), adding = any(ADD), moving = any(MOVE);
       if (quote) any(SAY);
-      const walking = (pose && (pose.key === 'walk' || pose.key === 'run')) || (!!library && library.action.travels && (specific || (!pose && !face)));
+      const walking = (pose && (pose.key === 'walk' || pose.key === 'run')) || (!!library && (library.action.travels || motionOf(library.action.motion)?.needs === 'rider') && (specific || (!pose && !face)));
       // Added when asked to, or the first time someone is mentioned.
       const added = !!who && (!here.has(who.key) || (adding && !face && !pose && !quote));
       if (who && added) {

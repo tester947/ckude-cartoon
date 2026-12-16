@@ -69,7 +69,12 @@ test('a whole story becomes scenes with characters, lines, music and a title, in
   const tomato = one.actors.find((a) => a.name === 'Tomato')!;
   assert.equal(sample(tomato, 1.5).pose, 'walk');
   assert.equal(sample(tomato, 3.2).pose, 'talk');
-  assert.ok(sampleCamera(two, 4, ...Object.values(size(out.project)) as [number, number]).x > sampleCamera(two, 0, ...Object.values(size(out.project)) as [number, number]).x);
+  // Directed camera: wide to start, in close on Tomato's line, wide again at the end.
+  const wh = Object.values(size(out.project)) as [number, number];
+  const line = out.speech.find((s) => s.text === 'Ha ha!')!;
+  assert.equal(sampleCamera(two, 0, ...wh).zoom, 1);
+  assert.ok(sampleCamera(two, line.start + 0.5, ...wh).zoom > 1.3);
+  assert.equal(sampleCamera(two, two.duration, ...wh).zoom, 1);
 });
 
 test('a story after an existing scene is added after it, not over it', () => {

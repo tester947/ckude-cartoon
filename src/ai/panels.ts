@@ -19,7 +19,8 @@ export function storyboard(made: Understood): HTMLElement | undefined {
     h('p', {}, `Cast: ${plan.cast.join(', ')}${plan.music ? ` · Music: ${plan.music}` : ''}`),
     ...(made.created.length ? [newCast(made)!] : []),
     h('ol', {}, ...plan.scenes.map((p, i) => h('li', {}, h('b', {}, `${p.summary} `), h('small', {}, `(${p.background}, ${p.seconds}s)`),
-      h('ul', {}, ...scenes[i].beats.filter((b) => b.say).map((b) => h('li', {}, `${b.who}: “${b.say}”`)))))));
+      h('ul', {}, ...scenes[i].beats.filter((b) => b.say || b.action || (b.pose && b.pose !== 'stand'))
+        .map((b) => h('li', {}, b.say ? `${b.who}: “${b.say}”` : `${b.who}: ${(b.action ?? b.pose)!.replace(/_/g, ' ')}`)))))));
 }
 
 /** Pictures of the characters made for this request. */

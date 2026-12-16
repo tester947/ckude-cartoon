@@ -218,6 +218,7 @@ details[open] > summary::before { content: '▾'; }
 .chat .composer .chips { align-items: center; gap: 6px; font-size: 13px; }
 .chat .composer textarea { flex: 1; font: inherit; color: inherit; resize: none; background: var(--soft); border: 0; border-radius: 14px; padding: 10px; }
 .chat .composer label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.chat .composer .toggles { flex-wrap: wrap; gap: 4px 14px; }
 .chat .examples { display: flex; gap: 6px; overflow-x: auto; flex: none; }
 .chat .example { flex: none; max-width: 240px; font-size: 12px; text-align: left; }
 .newcast .strip { padding-top: 4px; }

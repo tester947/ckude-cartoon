@@ -27,7 +27,7 @@ export const VERBS = {
   animate: [{ target: 'text', pose: POSES }, { start: 'seconds', seconds: 'seconds', times: 'number' }],
   act: [{ target: 'text', action: 'action' }, { start: 'seconds', seconds: 'seconds', times: 'number', to: PLACES }],
   set_background: [{ background: BACKGROUNDS }, {}],
-  say: [{ text: 'text' }, { target: 'text', start: 'seconds' }],
+  say: [{ text: 'text' }, { target: 'text', start: 'seconds', bubble: 'flag' }],
   text: [{ kind: TEXTS, text: 'text' }, { start: 'seconds', end: 'seconds' }],
   sticker: [{ kind: STICKERS }, { target: 'text', start: 'seconds' }],
   new_scene: [{}, { background: BACKGROUNDS, seconds: 'seconds', transition: TRANSITIONS }],
@@ -51,7 +51,7 @@ export const VERBS = {
 export type Verb = keyof typeof VERBS;
 export interface Action {
   do: Verb; target?: string; action?: string; name?: string; prop?: string; at?: string; to?: string; face?: string; pose?: string; background?: string; kind?: string; text?: string;
-  op?: string; part?: string; value?: string; transition?: string; quality?: string; start?: number; end?: number; seconds?: number; times?: number; by?: number; zoom?: number; scene?: number; on?: boolean;
+  op?: string; part?: string; value?: string; transition?: string; quality?: string; start?: number; end?: number; seconds?: number; times?: number; by?: number; zoom?: number; scene?: number; on?: boolean; bubble?: boolean;
 }
 
 function check(value: unknown, rule: Rule): unknown {

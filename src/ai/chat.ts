@@ -42,6 +42,15 @@ export function chatStudio(opts: { project?: Project; back: () => void }) {
   const log = h('div', { className: 'log', role: 'log', ariaLive: 'polite' });
   const input = h('textarea', { rows: 2, maxLength: 600, ariaLabel: 'Message', placeholder: 'Describe a cartoon, or what to change…' });
   const whole = h('input', { type: 'checkbox' });
+  // Audio: voices, music and sound effects. Captions: speech bubbles and titles. Both off makes an action-only cartoon.
+  const toggle = (name: string) => {
+    const box = h('input', { type: 'checkbox' });
+    box.checked = localStorage.getItem(name) !== 'off';
+    box.onchange = () => { try { localStorage.setItem(name, box.checked ? 'on' : 'off'); } catch { /* full */ } };
+    return box;
+  };
+  const audioBox = toggle('chat-audio'), captionsBox = toggle('chat-captions');
+  const options = () => ({ audio: audioBox.checked, captions: captionsBox.checked });
   const send = button('Send', () => ask(), 'primary', 'Send');
   const title = h('h2', { className: 'grow' }, project?.name ?? 'New cartoon');
   const editButton = button('✏️ Editor', () => toEditor(), '', 'Open in the editor');
@@ -126,8 +135,8 @@ export function chatStudio(opts: { project?: Project; back: () => void }) {
       const target = project ?? newProject('New cartoon', format);
       const at = asStory ? Math.max(0, target.scenes.length - 1) : Math.min(index, target.scenes.length - 1);
       const made = asStory
-        ? await brain.story(request, target, at, (m) => { status.textContent = m; scrollDown(); })
-        : await brain.edit(request, target, at, (m) => { status.textContent = m; scrollDown(); });
+        ? await brain.story(request, target, at, (m) => { status.textContent = m; scrollDown(); }, options())
+        : await brain.edit(request, target, at, (m) => { status.textContent = m; scrollDown(); }, options());
       if (closed) return;
       if (!made.actions.length) {
         answer.replaceChildren(h('p', { className: 'bad' }, made.note || 'There was nothing to change. Try saying it another way.'));
@@ -151,7 +160,7 @@ export function chatStudio(opts: { project?: Project; back: () => void }) {
       const status = h('p', { className: 'working' }, 'Working…');
       answer.append(status);
       try {
-        const { outcome, silent } = await brain.carryOut(target, { index: at }, made, onPhone, (m) => { status.textContent = m; });
+        const { outcome, silent } = await brain.carryOut(target, { index: at }, made, onPhone, (m) => { status.textContent = m; }, options());
         if (closed) return;
         if (project) undo.push(project);
         const first = !project;
@@ -223,7 +232,10 @@ export function chatStudio(opts: { project?: Project; back: () => void }) {
     h('header', {}, button('‹', () => { if (!busy.working) leave(); }, 'icon', 'Back'), title, editButton, modelButton),
     log,
     h('div', { className: 'composer' }, sceneChips, hint,
-      h('label', {}, whole, 'Make a whole new cartoon'),
+      h('div', { className: 'row toggles' },
+        h('label', {}, whole, 'Make a whole new cartoon'),
+        h('label', { title: 'Voices, music and sound effects' }, audioBox, '🔊 Audio'),
+        h('label', { title: 'Speech bubbles and titles' }, captionsBox, '💬 Captions')),
       h('div', { className: 'row' }, input, send))));
 
   // What was said before, then the video as it is now.
@@ -235,8 +247,8 @@ export function chatStudio(opts: { project?: Project; back: () => void }) {
     brain.refresh().then(() => {
       if (closed || brain.chosen()) return;
       bubble('ai', h('p', {}, onPhone
-        ? 'First, download the AI model (Qwen3 0.6B, about 350 MB, once). After that everything works offline.'
-        : 'Whole cartoons need the AI model, which runs in the Android app. Here you can still try simple changes.'),
+        ? 'Plain stories like “Ravi drives a bike to school” work right away. For free-form stories, download the AI model (Qwen3 0.6B, about 350 MB, once). After that everything works offline.'
+        : 'Plain stories like “Ravi drives a bike to school” work here. Free-form stories need the AI model, which runs in the Android app.'),
       ...(onPhone ? [button('🧠 Get the AI model', () => modelButton.click(), 'primary')] : []));
     }).catch(() => {});
   }
