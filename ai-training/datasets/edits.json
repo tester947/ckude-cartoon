@@ -18,5 +18,8 @@
 {"id":"edit_017","task":"edit","prompt":"Remove the car","scene":{"props":["car"]},"target":[{"do":"remove","target":"car"}]},
 {"id":"edit_018","task":"edit","prompt":"Potato and carrot clap together","scene":{"characters":["Potato","Carrot"]},"target":[{"do":"animate","target":"Potato","pose":"clap","times":3},{"do":"animate","target":"Carrot","pose":"clap","times":3,"start":0}]},
 {"id":"edit_019","task":"edit","prompt":"Add a boing sound when the monkey jumps","scene":{"characters":["Monkey"]},"target":[{"do":"animate","target":"Monkey","pose":"jump"},{"do":"sound","name":"boing"}]},
-{"id":"edit_020","task":"edit","prompt":"Mango says I am the king of fruits and cheers","scene":{"characters":["Mango"]},"target":[{"do":"say","target":"Mango","text":"I am the king of fruits!"},{"do":"animate","target":"Mango","pose":"cheer"}]}
+{"id":"edit_020","task":"edit","prompt":"Mango says I am the king of fruits and cheers","scene":{"characters":["Mango"]},"target":[{"do":"say","target":"Mango","text":"I am the king of fruits!"},{"do":"animate","target":"Mango","pose":"cheer"}]},
+{"id":"edit_021","task":"edit","prompt":"Ravi brushes his teeth in the bedroom, then waves","target":[{"do":"set_background","background":"bedroom"},{"do":"add_character","name":"Ravi"},{"do":"act","target":"Ravi","action":"brushing teeth","seconds":3},{"do":"animate","target":"Ravi","pose":"wave","times":2}]},
+{"id":"edit_022","task":"edit","prompt":"The tomato rides a bicycle to the right","scene":{"characters":["Tomato"]},"target":[{"do":"act","target":"Tomato","action":"riding bicycle","to":"right"}]},
+{"id":"edit_023","task":"edit","prompt":"Meena plays the guitar while Arjun does yoga","target":[{"do":"add_character","name":"Meena","at":"left"},{"do":"add_character","name":"Arjun","at":"right"},{"do":"act","target":"Meena","action":"playing guitar","start":0,"seconds":4},{"do":"act","target":"Arjun","action":"yoga","start":0,"seconds":4}]}
 ]
