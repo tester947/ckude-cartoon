@@ -1,38 +1,16 @@
 import { FEATURE_CENTRE, adjustOf, bodyScale, type Feature, clamp, type FullKey, type Joints, type Look } from './model.ts';
 import { armShift, drawBehind, drawFood, drawHeadBack, drawMarkings, drawMuzzle, drawRobotHead, drawSheet, speciesOf } from './species.ts';
 import { dot, line, oval, poly, box, type C, type Point } from './shapes.ts';
+import { moveLimbs, motionOf, sits } from './motions.ts';
 
 // ---------- characters ----------
 const UPPER = 60, LOWER = 57, THIGH = 66, SHIN = 64;
-export interface Limbs extends Joints { lift: number; drop: number; headY: number; turn: number }
+export interface Limbs extends Joints { lift: number; drop: number; headY: number; turn: number; spin: number }
 
-/** The angles a pose gives at time t, before any hand-made changes. */
+/** The angles a pose gives at time t, before any hand-made changes. Every pose is a motion in motions.ts. */
 export function poseAngles(pose: string, t: number): Limbs {
-  const swing = Math.sin(t * 8);
-  const a: Limbs = { armL: 0.25, armR: 0.25, elbowL: 0, elbowR: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, head: 0, lean: 0, lift: 0, drop: 0, headY: Math.sin(t * 2) * 2, turn: 1 };
-  if (pose === 'talk') { a.armR = 0.7 + Math.sin(t * 3) * 0.2; a.elbowR = 0.9; a.head = Math.sin(t * 3) * 0.05; }
-  if (pose === 'wave') { a.armR = 2.3; a.elbowR = 0.3 - swing * 0.6; }
-  if (pose === 'point') a.armR = 1.6;
-  if (pose === 'shrug') { a.armL = a.armR = 0.8; a.elbowL = a.elbowR = 1.3; a.headY = 8; a.head = 0.12; }
-  if (pose === 'laugh') { a.lift = Math.abs(Math.sin(t * 10)) * 14; a.armL = a.armR = 0.6; a.elbowL = a.elbowR = -1.4; a.head = Math.sin(t * 5) * 0.1; }
-  if (pose === 'nod') a.headY = Math.abs(Math.sin(t * 5)) * 16;
-  if (pose === 'turn') a.turn = Math.cos(t * 3);
-  if (pose === 'walk') { a.armL = 0.25 + swing * 0.6; a.armR = 0.25 - swing * 0.6; a.legL = a.legR = -swing * 0.45; }
-  if (pose === 'run') { const s = Math.sin(t * 12); a.armL = 0.3 + s; a.armR = 0.3 - s; a.elbowL = a.elbowR = 1.1; a.legL = a.legR = -s * 0.75; a.lift = Math.abs(s) * 30; a.lean = 0.12; }
-  if (pose === 'sit') a.drop = 75;
-  if (pose === 'jump') { a.lift = Math.abs(Math.sin(t * 5)) * 90; a.armL = a.armR = 2.4; }
-  if (pose === 'cheer') a.armL = a.armR = 2.6 + swing * 0.2;
-  if (pose === 'clap') { const s = Math.abs(Math.sin(t * 9)); a.armL = a.armR = 0.9; a.elbowL = a.elbowR = -2.1 - s * 0.45; }
-  if (pose === 'eat') { a.armR = 0.55; a.elbowR = 2.55 + Math.sin(t * 6) * 0.12; a.headY = Math.abs(Math.sin(t * 6)) * 5; }
-  if (pose === 'sleep') { a.drop = 75; a.head = 0.32; a.headY = 14 + Math.sin(t * 1.6) * 4; a.armL = a.armR = 0.15; }
-  if (pose === 'fly') { const s = Math.sin(t * 7); a.armL = a.armR = 1.6 + s * 0.6; a.lift = 110 + Math.sin(t * 2.5) * 24; a.legL = -0.2; a.legR = 0.2; }
-  if (pose === 'swim') { const s = Math.sin(t * 6); a.lean = 0.55; a.armL = 1.6 + s; a.armR = 1.6 - s; a.legL = 0.25 * s; a.legR = -0.25 * s; a.lift = 30 + Math.sin(t * 3) * 14; }
-  if (pose === 'fall') { a.lean = 0.9; a.armL = a.armR = 2.5 + Math.sin(t * 12) * 0.3; a.legL = 0.5; a.legR = 0.2; a.drop = 45; }
-  if (pose === 'spin') a.turn = Math.cos(t * 9);
-  if (pose === 'shake') { const s = Math.sin(t * 30); a.lean = s * 0.07; a.head = -s * 0.1; }
-  if (pose === 'bounce') { a.lift = Math.abs(Math.sin(t * 6)) * 60; a.armL = a.armR = 0.8; }
-  if (pose === 'dance') { const s = Math.sin(t * 6); a.armL = 1.6 + s; a.armR = 1.6 - s; a.elbowL = a.elbowR = 0.6; a.legL = Math.max(0, s) * 0.5; a.legR = Math.max(0, -s) * 0.5; a.lean = s * 0.12; a.head = -s * 0.1; a.lift = Math.abs(s) * 18; }
-  if (pose === 'gasp') { a.armL = a.armR = 0.9; a.elbowL = a.elbowR = 2.1; a.headY = -6; }
+  const a: Limbs = { armL: 0.25, armR: 0.25, elbowL: 0, elbowR: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, head: 0, lean: 0, lift: 0, drop: 0, headY: Math.sin(t * 2) * 2, turn: 1, spin: 0 };
+  moveLimbs(pose, a, t);
   return a;
 }
 
@@ -105,8 +83,10 @@ export const shade = (hex: string, by = 0.8) =>
 
 export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 'joints'>, t: number, open: number) {
   const a = angles(k, t);
-  const s = skeleton(a, k.pose === 'sit');
-  const face = k.pose === 'laugh' ? 'laughing' : k.pose === 'gasp' ? 'surprised' : k.face;
+  const s = skeleton(a, sits(k.pose));
+  const m = motionOf(k.pose);
+  const face = m?.face && (m.force || k.face === 'neutral') ? m.face : k.face;
+  const eyes = m?.eyes === 'shut' ? 'shut' : m?.eyes === 'blink';
   if (k.pose === 'talk' && !open) open = Math.max(0, Math.sin(t * 14)) * 0.6;
   const id = look.species ?? 'human', sp = speciesOf(id);
   const isBird = sp.group === 'bird', isFood = sp.group === 'food', isGhost = id === 'ghost';
@@ -117,7 +97,8 @@ export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 
   c.save();
   c.scale(a.turn * sx, sy);
   c.translate(0, -a.lift + a.drop + (isGhost ? Math.sin(t * 2.5) * 12 - 20 : 0));
-  if (look.style === 'stick') { drawStick(c, look, k.pose, a, s, face, t, open); c.restore(); return; }
+  if (a.spin) { c.translate(0, -200); c.rotate(a.spin); c.translate(0, 200); } // rolls and somersaults turn the whole body
+  if (look.style === 'stick') { drawStick(c, look, k.pose, a, s, face, t, open, eyes); c.restore(); return; }
 
   const path = (pts: Point[], color: string, width: number) => {
     c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -153,7 +134,7 @@ export function drawPerson(c: C, look: Look, k: Pick<FullKey, 'pose' | 'face' | 
   // head, tilting around the neck (a fruit or vegetable wears its face on its body)
   if (isFood) c.translate(0, 95 + a.headY * 0.4);
   else { c.translate(0, -270); c.rotate(a.head); c.scale(look.head ?? 1, look.head ?? 1); c.translate(0, 270 + a.headY); }
-  drawHead(c, look, face, t, open, k.pose === 'sleep' ? 'shut' : k.pose === 'blink');
+  drawHead(c, look, face, t, open, eyes);
   c.restore();
 
   for (const [arm, side] of [[s.armL, -1], [s.armR, 1]] as const) {
@@ -194,7 +175,7 @@ export function headPoint(look: Look, [x, y]: Point): Point {
 }
 
 /** A stick figure: the same head and movements, on thin lines in the character's own colour. */
-function drawStick(c: C, look: Look, pose: string, a: ReturnType<typeof angles>, s: ReturnType<typeof skeleton>, face: string, t: number, open: number) {
+function drawStick(c: C, look: Look, pose: string, a: ReturnType<typeof angles>, s: ReturnType<typeof skeleton>, face: string, t: number, open: number, eyes: boolean | 'shut') {
   const id = look.species ?? 'human', sp = speciesOf(id), color = look.shirt;
   const stroke = (pts: Point[], width = 13) => {
     c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -216,7 +197,7 @@ function drawStick(c: C, look: Look, pose: string, a: ReturnType<typeof angles>,
   drawProps(c, pose, t, s.armR.end);
   c.translate(0, -270); c.rotate(a.head); c.scale(look.head ?? 1, look.head ?? 1); c.translate(0, 270 + a.headY);
   if (sp.group === 'food') { c.translate(0, -335); c.scale(STICK_FOOD, STICK_FOOD); c.translate(0, 240); drawFood(c, sp, look.skin); c.translate(0, 95); }
-  drawHead(c, look, face, t, open, pose === 'sleep' ? 'shut' : pose === 'blink');
+  drawHead(c, look, face, t, open, eyes);
 }
 
 function drawShoe(c: C, look: Look, [x, y]: Point, side: number) {

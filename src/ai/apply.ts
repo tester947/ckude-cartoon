@@ -7,6 +7,17 @@ import { CLOTHES, HAIRS, type Character } from '../characters.ts';
 import { COLOURS, type Action } from './actions.ts';
 import { findCharacter } from './words.ts';
 import { SKY, thingName } from '../props.ts';
+import { findAction, playFor } from '../library/actions.ts';
+import { motionOf, type BodyGroup } from '../motions.ts';
+import { speciesOf } from '../species.ts';
+
+/** The kind of body an actor has, which decides how it plays a library action. */
+export function bodyGroup(a: Actor): BodyGroup {
+  if (a.kind !== 'person') return 'thing';
+  const id = a.look?.species ?? 'human';
+  if (id === 'ghost' || id === 'robot' || id === 'alien' || id === 'monster') return 'creature';
+  return speciesOf(id).group;
+}
 
 export interface Speech { sceneId: string; actorId: string; text: string; start: number }
 export interface Outcome {
@@ -117,6 +128,36 @@ export function applyActions(source: Project, at: { index: number; selected?: st
         setKey(a, end, { pose: 'stand' });
         busyUntil.set(a.id, end);
         out.summary.push(`${a.name}: ${pose}${act.times ? ` ${act.times} times` : ''} (${start}s to ${end}s)`);
+        break;
+      }
+      case 'act': {
+        const a = find(act.target);
+        if (a.kind === 'graphic') throw new Error(`${a.name} cannot move like that.`);
+        const entry = findAction(act.action);
+        if (!entry) throw new Error(`I don't know the action "${act.action}".`);
+        // A body that can't do it plays the nearest thing it can: a tomato rolls instead of cycling.
+        let motion = playFor(entry, bodyGroup(a));
+        if (a.kind !== 'person' && motion === 'stand' && entry.motion !== 'stand') motion = 'bounce';
+        const m = motionOf(motion)!;
+        const start = snap(act.start ?? busyUntil.get(a.id) ?? 0);
+        // Held positions (sitting, lying down) stay until something else happens, unless a length was asked for.
+        const stays = !!m.stays && !act.seconds && !act.times;
+        const seconds = act.times ? clamp(act.times, 1, 20) * m.beat : act.seconds || entry.seconds;
+        const end = snap(start + seconds);
+        need(end);
+        const before = sample(a, start);
+        const face = a.kind === 'person' && entry.expression !== 'neutral' && before.face === 'neutral' ? entry.expression : undefined;
+        const from = xOf(a, start), to = act.to ? w * X[act.to] : undefined;
+        setKey(a, start, { pose: motion as Pose, ...(face ? { face } : {}), ...(to !== undefined && to !== from ? { flip: to < from } : {}) });
+        if (stays) {
+          for (const k of a.keys) if (k.t > start) k.pose = motion as Pose;
+          if (to !== undefined) setKey(a, end, { x: to });
+        } else setKey(a, end, { pose: 'stand', ...(face ? { face: before.face } : {}), ...(to !== undefined ? { x: to } : {}) });
+        busyUntil.set(a.id, end);
+        const instead = motion !== entry.motion ? ` (as ${motion.replace(/_/g, ' ')})` : '';
+        // "Potato rolling" played by a tomato reads as plain rolling.
+        const label = entry.species && entry.species !== a.look?.species ? entry.motion.replace(/_/g, ' ') : entry.name.toLowerCase();
+        out.summary.push(`${a.name}: ${label}${instead} (${start}s${stays ? ' on' : ` to ${end}s`})`);
         break;
       }
       case 'set_face': {

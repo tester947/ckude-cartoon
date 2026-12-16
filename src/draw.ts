@@ -6,6 +6,7 @@ import {
 import { box, dot, line, oval, poly, type C, type Point } from './shapes.ts';
 import { angles, drawPerson, fromSkeleton, skeleton } from './person.ts';
 import { armShift } from './species.ts';
+import { sits } from './motions.ts';
 import { THINGS, wheel, type State } from './props.ts';
 
 export type Mouth = (actorId: string, t: number) => number;
@@ -289,7 +290,7 @@ export const HANDLES = ['armL', 'armR', 'legL', 'legR', 'head'] as const;
 export type Handle = (typeof HANDLES)[number];
 /** Where the draggable joint handles of a character are, in scene space. */
 export function handles(a: Actor, t: number): Record<Handle, Point> {
-  const k = sample(a, t), an = angles(k, t), s = skeleton(an, k.pose === 'sit');
+  const k = sample(a, t), an = angles(k, t), s = skeleton(an, sits(k.pose));
   const at = (p: Point) => toStage(a, k, fromSkeleton(a.look!, k, t, p));
   const out = armShift(a.look!.species), side = ([x, y]: Point, dx: number): Point => [x + dx, y];
   return { armL: at(side(s.armL.end, -out)), armR: at(side(s.armR.end, out)), legL: at(s.legL.end), legR: at(s.legR.end), head: at([s.head[0], s.head[1] - 95]) };

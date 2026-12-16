@@ -1,4 +1,5 @@
 import { SPECIES_IDS } from './species.ts';
+import type { MotionId } from './motions.ts';
 
 export const FORMATS = { '9:16': [720, 1280], '16:9': [1280, 720], '1:1': [720, 720] } as const;
 export type Format = keyof typeof FORMATS;
@@ -7,7 +8,8 @@ export const size = (p: { format: Format }) => ({ w: FORMATS[p.format][0], h: FO
 export const POSES = ['stand', 'talk', 'blink', 'wave', 'point', 'shrug', 'laugh', 'nod', 'turn', 'walk', 'run', 'sit', 'jump', 'cheer', 'gasp', 'dance', 'clap', 'eat', 'sleep', 'fly', 'swim', 'fall', 'spin', 'shake', 'bounce', 'on'] as const;
 /** What things (not people) can do. 'on' opens, switches on or rings. */
 export const THING_POSES: readonly string[] = ['stand', 'on', 'spin', 'shake', 'bounce'];
-export type Pose = (typeof POSES)[number];
+/** The poses shown in the editor, or any motion from the action library. */
+export type Pose = (typeof POSES)[number] | MotionId;
 export const FACES = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'worried', 'confused', 'crying', 'laughing'] as const;
 export type Face = (typeof FACES)[number];
 export const EASES = ['linear', 'ease', 'hold'] as const;
