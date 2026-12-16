@@ -31,7 +31,11 @@ This is a test build (debug signed), not one for the Play Store.
     npm run dev     # open the shown address in a browser
     npm test
 
-## AI helper (✨ in the editor)
+## AI helper (✨ in the editor) and AI chat
+
+**💬 Make a video by chatting with AI** on the home screen opens a full-screen chat. Describe a cartoon; the AI plans it, picks or **creates** the characters, writes the lines and animates it. You see the plan first, then press **Make the video**. The video plays inside the chat, and every later message changes it ("make the rabbit happy", "add a scene at the beach"), with **Undo** for each change. **Edit** and **Export** open the normal editor. Any video can be continued in the chat from its ⋯ menu.
+
+When a story needs a character the app doesn't have (say "Pink Elephant" or "Pirate Captain"), one is made from the app's own drawn parts: kind of creature, colour, clothes and hat come from the words in the name, and the model fills in names it can't read. New characters are kept in your characters once you apply.
 
 Say in English what should happen. The app lists the changes, and nothing changes until you press **Apply**. One **Undo** reverses the whole request.
 

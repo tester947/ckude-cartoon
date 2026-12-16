@@ -11,6 +11,7 @@ import type { Character } from '../characters.ts';
 import { PLACES, validate, type Action } from './actions.ts';
 import { findCharacter } from './words.ts';
 import { mentioned } from './rules.ts';
+import { cleanName } from './invent.ts';
 import { STORIES, closest, shown } from './examples.ts';
 
 export interface PlanScene { summary: string; background: string; seconds: number }
@@ -49,8 +50,9 @@ export function readPlan(reply: string, characters: Character[], length?: number
   const { value, error } = readObject(reply);
   if (error) return { errors: [error] };
   const errors: string[] = [];
-  const cast = [...new Set((Array.isArray(value.cast) ? value.cast : []).map((n: unknown) => findCharacter(String(n), characters)?.name).filter(Boolean) as string[])].slice(0, MAX_CAST);
-  if (!cast.length) errors.push('"cast" must name at least one known character.');
+  // Characters the app does not have are kept, so they can be made; see invent.ts.
+  const cast = [...new Set((Array.isArray(value.cast) ? value.cast : []).map((n: unknown) => findCharacter(String(n), characters)?.name ?? cleanName(String(n ?? ''))).filter(Boolean) as string[])].slice(0, MAX_CAST);
+  if (!cast.length) errors.push('"cast" must name at least one character.');
   const scenes: PlanScene[] = (Array.isArray(value.scenes) ? value.scenes : []).slice(0, MAX_SCENES).map((s: any, i: number) => {
     const background = one(s?.background, BACKGROUNDS);
     if (!background) errors.push(`Scene ${i + 1}: "${String(s?.background)}" is not a background.`);
@@ -67,6 +69,9 @@ export function readPlan(reply: string, characters: Character[], length?: number
   }
   return { plan: { title: text(value.title, 40) ?? 'My cartoon', cast, music: one(value.music, TUNES), scenes }, errors };
 }
+
+/** Cast members the app has no character for yet. */
+export const missingCast = (plan: Plan, characters: Character[]) => plan.cast.filter((n) => !findCharacter(n, characters));
 
 /** Checks one scene. Beats for unknown characters, and unknown poses or faces, are dropped. */
 export function readScene(reply: string, plan: Plan, characters: Character[]): { scene?: SceneBeats; errors: string[] } {
@@ -144,7 +149,7 @@ export function planPrompt(request: string, all: string[]): { system: string; pr
     system: `You plan short cartoons. Reply with ONLY one JSON object, no other words:
 {"title": text, "cast": [character names], "music": tune, "scenes": [{"summary": one short sentence, "background": background, "seconds": number}]}
 Use 2 to ${MAX_CAST} characters and 3 to ${MAX_SCENES} scenes.
-Character names (many more exist; use simple English names like Tiger, Carrot, Doctor): ${names.join(', ')}
+Character names (many more exist; use simple English names like Tiger, Carrot, Doctor; a new character is made for any other name): ${names.join(', ')}
 background: ${BACKGROUNDS.join(', ')}
 tune: ${TUNES.join(', ')}
 Example:

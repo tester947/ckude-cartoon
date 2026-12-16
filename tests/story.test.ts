@@ -8,7 +8,7 @@ import { understand } from '../src/ai/rules.ts';
 import { systemPrompt } from '../src/ai/prompt.ts';
 import { SOUNDS } from '../src/sounds.ts';
 import { MODELS } from '../src/ai/models.ts';
-import { askedLength, compileStory, looksLikeStory, planPrompt, readPlan, readScene, scenePrompt, type Plan } from '../src/ai/story.ts';
+import { askedLength, missingCast, compileStory, looksLikeStory, planPrompt, readPlan, readScene, scenePrompt, type Plan } from '../src/ai/story.ts';
 import { checkDataset } from '../ai-training/scripts/check.ts';
 
 const names = LIBRARY.map((c) => c.name);
@@ -21,11 +21,12 @@ test('every training example matches the app, and prompts fit the small model', 
   assert.deepEqual(checkDataset(), []);
 });
 
-test('a plan: unknown characters dropped, names resolved, lengths scaled to the asked length', () => {
+test('a plan: names resolved, unknown characters kept to be made, lengths scaled to the asked length', () => {
   const reply = 'Sure! ```json\n{"title":"Friends","cast":["tomato","brinjal","Dinosaur Rex"],"music":"funny tune","scenes":[{"summary":"a","background":"garden","seconds":10},{"summary":"b","background":"Park","seconds":30},]}\n```';
   const { plan: p, errors } = readPlan(reply, LIBRARY, 80);
   assert.deepEqual(errors, []);
-  assert.deepEqual(p!.cast, ['Tomato', 'Brinjal']);
+  assert.deepEqual(p!.cast, ['Tomato', 'Brinjal', 'Dinosaur Rex']);
+  assert.deepEqual(missingCast(p!, LIBRARY), ['Dinosaur Rex']);
   assert.equal(p!.scenes[1].background, 'park');
   assert.deepEqual(p!.scenes.map((s) => s.seconds), [20, 60]);
 });
@@ -125,4 +126,41 @@ test('the phone benchmark scores an answer by the steps it must contain', async 
     const filled = { target: 'x', name: 'x', text: 'x', to: 'left', zoom: 2, by: 1.2, seconds: 5, part: 'shirt', value: 'red', pose: 'jump', face: 'happy', prop: 'car', background: 'park', kind: 'title', ...step };
     assert.deepEqual(validate([filled]).errors, [], `${b.id} ${JSON.stringify(step)}`);
   }
+});
+
+test('a missing character is made from its name, drawn from the app parts', async () => {
+  const { designCharacter, readLook, cleanName } = await import('../src/ai/invent.ts');
+  assert.equal(cleanName('the pink elephant!'), 'Pink Elephant');
+  const pink = designCharacter('Pink Elephant');
+  assert.ok(pink.known);
+  assert.equal(pink.character.look.species, 'elephant');
+  assert.equal(pink.character.look.skin, '#ff6b9d');
+  const pirate = designCharacter('Pirate Captain').character.look;
+  assert.equal(pirate.species, 'human');
+  assert.equal(pirate.facialHair, 'beard');
+  assert.equal(designCharacter('Grandma Owl').character.look.species, 'owl');
+  assert.equal(designCharacter('Little Red Dinosaur').character.look.species, 'dragon');
+  // The same name always gives the same character.
+  assert.deepEqual(designCharacter('Blip').character, designCharacter('Blip').character);
+  assert.equal(designCharacter('Blip').known, false);
+  // A model's answer fills in a name with no known words; nonsense is refused.
+  const blip = readLook('{"species":"alien","colour":"green","outfit":"hero","hat":"helmet","hairStyle":"bald","female":false,"size":"small"}', 'Blip')!;
+  assert.equal(blip.look.species, 'alien');
+  assert.equal(blip.look.outfit, 'hero');
+  assert.equal(readLook('{"species":"spaceship"}', 'Blip'), undefined);
+  // A story can use it straight away.
+  const characters = [pink.character, ...LIBRARY];
+  const p: Plan = { title: 'Dance', cast: ['Pink Elephant'], scenes: [{ summary: 'She dances', background: 'park', seconds: 8 }] };
+  const beats = readScene('{"beats":[{"who":"Pink Elephant","pose":"dance","say":"Look at me!"}]}', p, characters).scene!;
+  const out = applyActions(newProject('x'), { index: 0 }, compileStory(p, [beats], true), characters);
+  assert.equal(out.project.scenes[0].actors.find((a) => a.kind === 'person')!.look!.species, 'elephant');
+});
+
+test('the helper works without a phone: simple requests, nothing saved until applied', async () => {
+  const { makeBrain } = await import('../src/ai/brain.ts');
+  const brain = makeBrain();
+  const made = await brain.edit('add Ravi and make him wave', newProject('x'), 0, () => {});
+  assert.deepEqual(made.actions.map((a) => a.do), ['add_character', 'animate']);
+  assert.deepEqual(made.created, []);
+  await assert.rejects(brain.story('make a cartoon about a cat', newProject('x'), 0, () => {}), /AI model/);
 });
