@@ -67,13 +67,16 @@ function check(value: unknown, rule: Rule): unknown {
   return rule.find((o) => o.toLowerCase() === s);
 }
 
+/** The most steps in one request, and in a whole story built from a plan (up to 10 scenes of 8 beats). */
+export const EDIT_STEPS = 60, STORY_STEPS = 500;
+
 /** Rejects anything unknown. If there is any error, the caller must change nothing. */
-export function validate(raw: unknown): { actions: Action[]; errors: string[] } {
+export function validate(raw: unknown, max = EDIT_STEPS): { actions: Action[]; errors: string[] } {
   const list = Array.isArray(raw) ? raw : [];
   const errors: string[] = [], actions: Action[] = [];
   if (!list.length) errors.push('No actions were found.');
-  if (list.length > 60) errors.push('That is too many steps at once.');
-  list.slice(0, 60).forEach((item: any, i) => {
+  if (list.length > max) errors.push(max < STORY_STEPS ? 'That is too many changes at once. For a whole story, tick “Make a whole new cartoon”.' : 'That story is too long. Ask for fewer scenes.');
+  list.slice(0, max).forEach((item: any, i) => {
     // A library action written as a pose ("pose": "brushing teeth") is read as one.
     if (item?.do === 'animate' && typeof item.pose === 'string' && !check(item.pose, POSES) && findAction(item.pose)) item = { ...item, do: 'act', action: item.pose, pose: undefined };
     const verb = item?.do as Verb;

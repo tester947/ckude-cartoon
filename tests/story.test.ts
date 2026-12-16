@@ -164,3 +164,23 @@ test('the helper works without a phone: simple requests, nothing saved until app
   assert.deepEqual(made.created, []);
   await assert.rejects(brain.story('make a cartoon about a cat', newProject('x'), 0, () => {}), /AI model/);
 });
+
+test('a long story (10 scenes of 8 beats) is not refused as too many steps', () => {
+  const big: Plan = { title: 'Long', cast: ['Tomato', 'Brinjal'], scenes: Array.from({ length: 10 }, (_, i) => ({ summary: `Part ${i + 1}`, background: 'garden', seconds: 6 })) };
+  const beats = JSON.stringify({ cast: [{ name: 'Tomato' }, { name: 'Brinjal' }], beats: Array.from({ length: 8 }, (_, i) => ({ who: i % 2 ? 'Brinjal' : 'Tomato', pose: 'dance', face: 'happy', say: 'La la la!' })), camera: { zoom: 1.5 }, pan: 'right' });
+  const scenes = big.scenes.map(() => readScene(beats, big, LIBRARY).scene!);
+  const actions = compileStory(big, scenes, true);
+  assert.ok(actions.length > 60);
+  const out = applyActions(newProject('x'), { index: 0 }, actions, LIBRARY);
+  assert.equal(out.project.scenes.length, 10);
+  // A single change is still kept small, and says how to make a story instead.
+  assert.match(validate(Array.from({ length: 61 }, () => ({ do: 'play' }))).errors[0], /whole new cartoon/);
+});
+
+test('story requests are recognised however they are worded', () => {
+  assert.ok(looksLikeStory('Create a 1-minute story about a pink elephant who learns to dance in a garden with a rabbit.'));
+  assert.ok(looksLikeStory('A story about a lion and a mouse'));
+  assert.ok(looksLikeStory('cartoon where a cat flies'));
+  assert.ok(!looksLikeStory('make the elephant dance'));
+  assert.ok(!looksLikeStory('add a scene at the beach'));
+});
