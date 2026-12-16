@@ -2,6 +2,7 @@
 import { FACES, PARTS, POSES, TRANSITIONS, type Part } from '../model.ts';
 import { BACKGROUNDS, PROPS } from '../draw.ts';
 import { SOUNDS } from '../sounds.ts';
+import { findAction } from '../library/actions.ts';
 
 export const PLACES = ['left', 'center', 'right', 'off_left', 'off_right'] as const;
 export const TEXTS = ['caption', 'title', 'thought'] as const;
@@ -12,7 +13,8 @@ export const COLOURS: Record<string, string> = {
 };
 export const LOOK_PARTS = [...Object.keys(PARTS), 'shirt', 'pants', 'hair', 'shoeColor'];
 
-type Rule = 'text' | 'seconds' | 'number' | 'flag' | readonly string[];
+/** 'action' is any of the 1,000 library actions, by name, close wording or id. */
+type Rule = 'text' | 'seconds' | 'number' | 'flag' | 'action' | readonly string[];
 /** For each verb: the fields it needs, and the fields it may have. */
 export const VERBS = {
   add_character: [{ name: 'text' }, { at: PLACES }],
@@ -23,6 +25,7 @@ export const VERBS = {
   flip: [{ target: 'text' }, {}],
   set_face: [{ target: 'text', face: FACES }, { start: 'seconds' }],
   animate: [{ target: 'text', pose: POSES }, { start: 'seconds', seconds: 'seconds', times: 'number' }],
+  act: [{ target: 'text', action: 'action' }, { start: 'seconds', seconds: 'seconds', times: 'number', to: PLACES }],
   set_background: [{ background: BACKGROUNDS }, {}],
   say: [{ text: 'text' }, { target: 'text', start: 'seconds' }],
   text: [{ kind: TEXTS, text: 'text' }, { start: 'seconds', end: 'seconds' }],
@@ -47,13 +50,14 @@ export const VERBS = {
 
 export type Verb = keyof typeof VERBS;
 export interface Action {
-  do: Verb; target?: string; name?: string; prop?: string; at?: string; to?: string; face?: string; pose?: string; background?: string; kind?: string; text?: string;
+  do: Verb; target?: string; action?: string; name?: string; prop?: string; at?: string; to?: string; face?: string; pose?: string; background?: string; kind?: string; text?: string;
   op?: string; part?: string; value?: string; transition?: string; quality?: string; start?: number; end?: number; seconds?: number; times?: number; by?: number; zoom?: number; scene?: number; on?: boolean;
 }
 
 function check(value: unknown, rule: Rule): unknown {
   if (rule === 'text') return typeof value === 'string' && value.trim() ? value.trim().slice(0, 160) : undefined;
   if (rule === 'flag') return typeof value === 'boolean' ? value : undefined;
+  if (rule === 'action') return findAction(value)?.key;
   if (rule === 'number' || rule === 'seconds') {
     const n = typeof value === 'string' && value.trim() ? Number(value) : value;
     if (typeof n !== 'number' || !Number.isFinite(n)) return undefined;
@@ -73,6 +77,8 @@ export function validate(raw: unknown, max = EDIT_STEPS): { actions: Action[]; e
   if (!list.length) errors.push('No actions were found.');
   if (list.length > max) errors.push(max < STORY_STEPS ? 'That is too many changes at once. For a whole story, tick “Make a whole new cartoon”.' : 'That story is too long. Ask for fewer scenes.');
   list.slice(0, max).forEach((item: any, i) => {
+    // A library action written as a pose ("pose": "brushing teeth") is read as one.
+    if (item?.do === 'animate' && typeof item.pose === 'string' && !check(item.pose, POSES) && findAction(item.pose)) item = { ...item, do: 'act', action: item.pose, pose: undefined };
     const verb = item?.do as Verb;
     if (!Object.hasOwn(VERBS, verb)) return errors.push(`Step ${i + 1}: unknown action "${String(verb)}".`);
     const [needed, optional] = VERBS[verb] as readonly [Record<string, Rule>, Record<string, Rule>];

@@ -13,10 +13,12 @@ import { findCharacter } from './words.ts';
 import { mentioned } from './rules.ts';
 import { cleanName } from './invent.ts';
 import { STORIES, closest, shown } from './examples.ts';
+import { findAction, suggestActions } from '../library/actions.ts';
 
 export interface PlanScene { summary: string; background: string; seconds: number }
 export interface Plan { title: string; cast: string[]; music?: string; scenes: PlanScene[] }
-export interface Beat { who: string; pose?: string; face?: string; say?: string }
+/** `action` is a library action, used when the pose is not one of the basic poses. */
+export interface Beat { who: string; pose?: string; action?: string; face?: string; say?: string }
 export interface SceneBeats { cast: { name: string; at?: string }[]; beats: Beat[]; camera?: { zoom: number; target?: string }; pan?: string }
 
 export const TUNES = Object.keys(SOUNDS).filter((k) => SOUNDS[k].track === 'music');
@@ -86,8 +88,10 @@ export function readScene(reply: string, plan: Plan, characters: Character[]): {
   const beats: Beat[] = (Array.isArray(value.beats) ? value.beats : []).slice(0, MAX_BEATS).flatMap((b: any) => {
     const who = name(b?.who);
     if (!who) return [];
-    const beat: Beat = { who, pose: one(b.pose, POSES), face: one(b.face, FACES), say: text(b.say, 160) };
-    return beat.pose || beat.face || beat.say ? [beat] : [];
+    const pose = one(b.pose, POSES), action = pose ? undefined : findAction(b.pose)?.key;
+    const beat: Beat = { who, pose, action, face: one(b.face, FACES), say: text(b.say, 160) };
+    if (!beat.action) delete beat.action;
+    return beat.pose || beat.action || beat.face || beat.say ? [beat] : [];
   });
   if (!beats.length) return { errors: ['"beats" must have at least one step for a character in the cast.'] };
   for (const b of beats) if (!cast.some((c: { name: string }) => c.name === b.who)) cast.push({ name: b.who, at: undefined });
@@ -126,6 +130,7 @@ export function compileStory(plan: Plan, scenes: SceneBeats[], reuseFirst: boole
       const from = t;
       if (b.face) out.push({ do: 'set_face', target: b.who, face: b.face, start: t });
       if (b.pose && b.pose !== 'stand' && b.pose !== 'talk') { out.push({ do: 'animate', target: b.who, pose: b.pose, start: t, seconds: 2 }); t = tenth(t + 2); }
+      else if (b.action) { out.push({ do: 'act', target: b.who, action: b.action, start: t, seconds: 2 }); t = tenth(t + 2); }
       if (b.say) { out.push({ do: 'say', target: b.who, text: b.say, start: t }); t = tenth(t + lineSeconds(b.say)); }
       if (t === from) t = tenth(t + 1);
     }
@@ -163,11 +168,12 @@ export function scenePrompt(plan: Plan, index: number): { system: string; prompt
   const p = plan.scenes[index];
   const ask = `Story: ${plan.title}. Scene ${index + 1} of ${plan.scenes.length}: ${p.summary} Background: ${p.background}. Length: ${p.seconds} seconds. Characters: ${plan.cast.join(', ')}.`;
   const example = closest(ask, STORIES.filter((e) => e.task === 'scene_beats'), 1).map(shown)[0];
+  const more = suggestActions(p.summary, 8).map((a) => a.key);
   return {
     system: `You direct one scene of a cartoon. Reply with ONLY one JSON object, no other words:
 {"cast": [{"name", "at"}], "beats": [{"who", "pose", "face", "say"}], "camera": {"zoom", "target"}, "pan": place}
 "beats" happen in order: 2 to ${MAX_BEATS} short steps. "say" is a short funny line in English. "camera" and "pan" are optional.
-pose: ${POSES.join(', ')}
+pose: ${POSES.join(', ')}${more.length ? `, or an action such as: ${more.join(', ')}` : ''}
 face: ${FACES.join(', ')}
 at/pan: ${PLACES.join(', ')}
 Example:

@@ -2,6 +2,7 @@
 import type { Action, Verb } from './actions.ts';
 import { CHARACTER_WORDS } from './words.ts';
 import { THINGS, VEHICLES, thingName } from '../props.ts';
+import { actionIn } from '../library/actions.ts';
 
 type Table = Record<string, string[]>;
 const POSE: Table = {
@@ -72,7 +73,7 @@ const BIGGER = ['bigger', 'larger', 'పెద్ద', 'pedda'], SMALLER = ['sma
 const PAN = ['pan', 'pans', 'panning'];
 const ZOOM = ['zoom in', 'zoom', 'జూమ్'], PLAY = ['play', 'preview', 'ప్లే'], EXPORT = ['save video', 'export', 'ఎక్స్‌పోర్ట్'];
 /** Words that carry no instruction. */
-const FILLER = /^(look|looks|looking|feel|feels|and|then|also|please|now|the|a|an|him|her|it|them|he|she|his|make|let|to|in|on|at|with|of|some|is|be|face|expression|scene|background|side|video|times?|seconds?|secs?|for|turns?|లో|చేయాలి|చెయ్యాలి|చేయి|చెయ్యి|ఉండాలి|మరియు|తర్వాత|ఇప్పుడు|ఒక|వైపు|సీన్|వీడియో|సార్లు|సెకన్లు|సెకండ్లు|sarlu|saarlu|oka|vaipu|chesi|chey|cheyi|cheyyi|cheyali|cheyyali)$/i;
+const FILLER = /^(look|looks|looking|feel|feels|does|do|doing|and|then|also|please|now|the|a|an|him|her|it|them|he|she|his|make|let|to|in|on|at|with|of|some|is|be|face|expression|scene|background|side|video|times?|seconds?|secs?|for|turns?|లో|చేయాలి|చెయ్యాలి|చేయి|చెయ్యి|ఉండాలి|మరియు|తర్వాత|ఇప్పుడు|ఒక|వైపు|సీన్|వీడియో|సార్లు|సెకన్లు|సెకండ్లు|sarlu|saarlu|oka|vaipu|chesi|chey|cheyi|cheyyi|cheyali|cheyyali)$/i;
 
 /** The words of a clause that nothing recognised. */
 function leftover(clause: string, used: string[]): string[] {
@@ -159,9 +160,13 @@ export function understand(request: string, names: string[], present: string[] =
       if (prop) used.push(prop.word.toLowerCase());
       if (target) { push('remove', { target }); here.delete(target); }
     } else {
-      const face = find(FACE, rest), pose = find(POSE, rest), adding = any(ADD), moving = any(MOVE);
+      // A longer action from the library ("flies a kite", "eats an apple") beats a single pose word inside it.
+      // Only for characters: switching a fan on or driving a car keep their own rules.
+      const library = subject && !prop && names.includes(subject) && !quote && !/camera|కెమెరా/.test(clause) ? actionIn(rest) : undefined;
+      const specific = !!library && library.size > 1;
+      const face = find(FACE, rest), pose = specific ? undefined : find(POSE, rest), adding = any(ADD), moving = any(MOVE);
       if (quote) any(SAY);
-      const walking = pose && (pose.key === 'walk' || pose.key === 'run');
+      const walking = (pose && (pose.key === 'walk' || pose.key === 'run')) || (!!library && library.action.travels && (specific || (!pose && !face)));
       // Added when asked to, or the first time someone is mentioned.
       const added = !!who && (!here.has(who.key) || (adding && !face && !pose && !quote));
       if (who && added) {
@@ -189,7 +194,9 @@ export function understand(request: string, names: string[], present: string[] =
       if (face) push('set_face', { target: subject ?? 'it', face: face.key });
       // Vehicles travel rather than walk or fly.
       const travel = vehicle && (moving || walking || pose?.key === 'fly');
-      if (view && pose?.key === 'shake') push('shake', { on: true });
+      // Anything else a character does is looked up in the action library ("Ravi brushes his teeth").
+      if (library && (specific || (!pose && !face && !travel))) { used.push(...library.words); push('act', { target: subject, action: library.action.key, times: count, seconds, to: place }); }
+      else if (view && pose?.key === 'shake') push('shake', { on: true });
       else if (pose && !quote && !travel) {
         if (walking && place) push('move', { target: subject ?? 'it', to: place, seconds });
         else push('animate', { target: subject ?? 'it', pose: pose.key, times: count, seconds });
