@@ -13,7 +13,7 @@ examples and its tests are English.)
 |---|---|---|
 | `datasets/edits.json` | Requests that change the current scene, with the exact steps expected | Shown to the model as examples (the closest one to three per request) |
 | `datasets/stories.json` | Story plans and single-scene beats | Shown to the model when it makes a whole cartoon |
-| `bench/prompts.json` | 30 edit requests and 10 story requests with what a right answer must contain | **Test this model on this phone** in the app's AI model settings |
+| `bench/prompts.json` | 30 edit requests and 11 story requests with what a right answer must contain | **Test this model on this phone** in the app's AI model settings |
 | `scripts/check.ts` | Checks every example with the app's own code, and that prompts fit the small model | `npm run ai:check`, `npm test`, the *Check AI examples* workflow |
 
 The app imports these files directly, so a new example takes effect in the next build.
@@ -35,15 +35,42 @@ too big for the small model (1,280 tokens for question and answer together).
 
 ## How a whole cartoon is made
 
-A 0.6B model cannot write a 2-minute story in one answer, so `src/ai/story.ts` works in steps:
+**First, the user's own words.** `src/ai/intent.ts` reads the request without the model: who is in it, what each of
+them does (an action from the 1,000-action library), where, where to, and any words in quotes to say. Everyday words
+are turned into library names first ("drives a bike" is *riding motorcycle*, "cycles" is *riding bicycle*).
+When every part is understood, the story is built straight from it (`literalStory` in `src/ai/story.ts`): nothing is
+added that was not asked for, apart from what film grammar needs (a journey "to school" is shown on the way, then
+arriving). This needs no model, so it is fast and works without one.
+
+**Otherwise the model plans it**, held to the request. A 0.6B model cannot write a 2-minute story in one answer, so it works in steps:
 
 1. **Plan**: title, cast, music and one line per scene, e.g.
-   `{"title":"…","cast":["Tomato","Brinjal"],"music":"funny tune","scenes":[{"summary":"…","background":"garden","seconds":15}]}`
-2. **Scene beats**, one answer per scene:
-   `{"cast":[{"name":"Tomato","at":"left"}],"beats":[{"who":"Tomato","pose":"walk","face":"happy","say":"Hello!"}],"camera":{"zoom":1.5,"target":"Tomato"},"pan":"right"}`
-3. **Compile**: plain code turns these into ordinary editor steps, which are checked, shown as a storyboard, and applied as one Undo step.
+   `{"title":"…","cast":["Tomato","Brinjal"],"music":"funny tune","scenes":[{"summary":"…","background":"garden","seconds":15}]}`.
+   The prompt says to tell only the story asked for; the cast is fixed to the characters the request names.
+2. **Scene beats**, one answer per scene: `{"cast":[{"name":"Tomato","at":"left"}],"beats":[{"who":"Tomato","pose":"walk","face":"happy","say":"Hello!"}]}`.
+   The prompt lists what the scene **must show** from the request, and tells the model to act it out, not talk about it.
+   With audio and captions both off it is told not to write lines at all.
+3. **Keep the request's actions**: any action the request named that no scene shows is put back (`keepEvents`).
+4. **Compile and direct**: plain code turns beats into editor steps and directs the camera (`compileStory`):
+   a wide shot to open each scene, the camera follows a character across the stage, moves in on whoever speaks or has
+   a big feeling, and goes back to wide at the end. Two characters who stay put face each other.
+
+**Props come with actions.** An action from the library brings its things (`props` in `src/library/actions.ts`):
+riding a motorcycle brings a motorcycle that moves with the rider, who sits on it; a car is drawn around its driver;
+reading brings a book. See `bring()` in `src/ai/apply.ts`.
+
+**Audio and Captions switches** in the chat: Audio off leaves out voices, music and sound effects; Captions off hides
+speech bubbles and titles (lines are still spoken). Both off makes an action-only cartoon.
 
 Unknown characters, poses and faces are dropped; an unusable answer is sent back once, then the user is asked to rephrase.
+
+## What makes a good example
+
+- **Follow the request.** No extra characters, places or events. "A rabbit going to school" is the rabbit on the way and
+  arriving, not a teacher and a classroom lesson.
+- **Act, don't talk.** If the request says someone does something, a beat shows them doing it (`"pose": "riding motorcycle"`).
+- **Some scenes with no `say` at all**, so the model learns action-only scenes. End the prompt with `no talking`.
+- Scene prompts may end with `Must show: <who>: <action>` exactly as the app writes it.
 
 ## Testing a model on a phone
 
@@ -62,5 +89,7 @@ Model files are downloaded by the app from Hugging Face, pinned to one exact ver
 
 ## Later, only if tests show it is needed
 
-Fine-tuning (LoRA) on a free Google Colab GPU using these examples. GitHub's free runners have no GPU, so training does
+Fine-tuning (LoRA) on a free Google Colab GPU using these examples. For now the faithfulness and film-making come from
+the rules above (reading the request, fixed cast, must-show actions, directed camera), which work the same on every
+phone and need no training. Fine-tuning becomes worth it once there are a few hundred checked examples. GitHub's free runners have no GPU, so training does
 not run here. Converting a fine-tuned model to `.litertlm` must be proved before relying on it.

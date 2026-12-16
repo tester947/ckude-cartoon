@@ -6,7 +6,8 @@ import {
 import { CLOTHES, HAIRS, type Character } from '../characters.ts';
 import { COLOURS, type Action } from './actions.ts';
 import { findCharacter } from './words.ts';
-import { SKY, thingName } from '../props.ts';
+import { SKY, VEHICLES, thingName } from '../props.ts';
+import { PROPS } from '../draw.ts';
 import { findAction, playFor } from '../library/actions.ts';
 import { motionOf, type BodyGroup } from '../motions.ts';
 import { speciesOf } from '../species.ts';
@@ -29,6 +30,14 @@ export interface Outcome {
 const X: Record<string, number> = { left: 0.22, center: 0.5, right: 0.78, off_left: -0.2, off_right: 1.2 };
 /** The nearest thing a chair or a car can do. */
 const AS_THING: Partial<Record<Pose, Pose>> = { turn: 'spin', jump: 'bounce', dance: 'shake' };
+/** Vehicles the rider sits on top of; the rest (a car, a bus) are drawn in front of the rider, who shows through the windows. */
+const OPEN_VEHICLES = new Set(['bicycle', 'motorcycle', 'cart', 'wheelchair']);
+/** Things a character holds or uses up close, drawn smaller beside them. */
+const HELD = new Set(['phone', 'laptop', 'book', 'pencil', 'camera', 'radio', 'cricket_bat', 'football', 'kite', 'balloon', 'gift', 'drum', 'guitar', 'medical_kit',
+  'broom', 'bucket', 'trophy', 'globe', 'school_bag', 'cup', 'glass', 'plate', 'pot', 'cake', 'flower', 'mirror', 'lamp', 'ball']);
+/** How high a seat is above the ground, in body units, so the rider sits on it. */
+const SEAT: Record<string, number> = { bicycle: 95, motorcycle: 70, cart: 60, wheelchair: 20 };
+
 /** How long one repeat of an action takes, in seconds. */
 const BEAT: Partial<Record<Pose, number>> = { clap: 0.55, eat: 0.8, fly: 0.8, swim: 1.2, spin: 1.26, bounce: 0.52, jump: 0.63, wave: 0.8, nod: 0.63, laugh: 0.65, walk: 0.8, run: 0.55, dance: 1.05, cheer: 0.8, turn: 2.1, blink: 0.6 };
 
@@ -70,6 +79,53 @@ export function applyActions(source: Project, at: { index: number; selected?: st
     return { x: w * (where ? X[where] : [0.27, 0.73, 0.5][n % 3]), y: h * 0.86 - (where ? 0 : (Math.floor(n / 3) % 3) * 90) };
   }
   const xOf = (a: Actor, t: number) => sample(a, t).x;
+  /** Where each rider's seat lifts them, so they can be put back on the ground when they do something else. */
+  const riding = new Map<string, { vehicle: string; ground: number }>();
+
+  /** Puts the things an action uses into the scene, if they are not there already. A vehicle carries its rider. */
+  function bring(a: Actor, props: string[], rides: boolean, start: number, end: number, to: number | undefined, from: number) {
+    const k = sample(a, start);
+    const vehicle = rides ? props.find((p) => VEHICLES.includes(p)) : undefined;
+    if (vehicle) {
+      let v = scene.actors.find((x) => x.kind === 'prop' && x.prop === vehicle && !x.hidden);
+      const facing = to !== undefined && to !== from ? to < from : k.flip;
+      if (!v) {
+        v = place({ kind: 'prop', name: vehicle, prop: vehicle }, k.x, k.y, k.scale * (OPEN_VEHICLES.has(vehicle) ? 1 : 1.4), facing); // a car must fit its driver
+        out.summary.push(`Add ${thingName(vehicle)} for ${a.name}`);
+      }
+      // Open vehicles go behind the rider, closed ones in front.
+      scene.actors = scene.actors.filter((x) => x !== v);
+      const i = scene.actors.indexOf(a);
+      scene.actors.splice(OPEN_VEHICLES.has(vehicle) ? i : i + 1, 0, v);
+      setKey(v, start, { x: k.x, y: k.y, flip: facing });
+      if (to !== undefined) setKey(v, end, { x: to, flip: facing });
+      for (const key of v.keys) if (key.t > end && to !== undefined) key.x = to;
+      const lift = (SEAT[vehicle] ?? 0) * k.scale;
+      if (lift) {
+        const ground = riding.get(a.id)?.ground ?? k.y;
+        setKey(a, start, { y: ground - lift });
+        for (const key of a.keys) if (key.t > start) key.y = ground - lift;
+        riding.set(a.id, { vehicle, ground });
+      }
+      return;
+    }
+    for (const prop of props) {
+      if (VEHICLES.includes(prop) || !PROPS.includes(prop) || scene.actors.some((x) => x.prop === prop)) continue;
+      const toward = k.x < w / 2 ? 1 : -1, held = HELD.has(prop), sky = SKY[prop];
+      const thing = place({ kind: 'prop', name: prop, prop }, clamp(k.x + toward * (held ? 120 : 210) * k.scale, 60, w - 60),
+        sky ? Math.max(h * sky, 320 * scale) : k.y, k.scale * (held ? 0.55 : 0.9));
+      if (start > 0) thing.from = start;
+      out.summary.push(`Add ${thingName(prop)} for ${a.name}`);
+    }
+  }
+  /** A rider who does something else gets off first. */
+  function dismount(a: Actor, start: number) {
+    const r = riding.get(a.id);
+    if (!r) return;
+    riding.delete(a.id);
+    setKey(a, start, { y: r.ground });
+    for (const key of a.keys) if (key.t > start) key.y = r.ground;
+  }
 
   for (const act of actions) {
     switch (act.do) {
@@ -100,6 +156,7 @@ export function applyActions(source: Project, at: { index: number; selected?: st
         const a = find(act.target);
         const start = snap(act.start ?? busyUntil.get(a.id) ?? 0), seconds = act.seconds || 2, end = snap(start + seconds);
         need(end);
+        dismount(a, start);
         const walking = a.kind === 'person', from = xOf(a, start), to = w * X[act.to!];
         setKey(a, start, walking ? { pose: 'walk', flip: to < from } : {});
         setKey(a, end, walking ? { x: to, pose: 'stand' } : { x: to });
@@ -124,6 +181,7 @@ export function applyActions(source: Project, at: { index: number; selected?: st
           break;
         }
         need(end);
+        dismount(a, start);
         setKey(a, start, { pose });
         setKey(a, end, { pose: 'stand' });
         busyUntil.set(a.id, end);
@@ -140,6 +198,7 @@ export function applyActions(source: Project, at: { index: number; selected?: st
         if (a.kind !== 'person' && motion === 'stand' && entry.motion !== 'stand') motion = 'bounce';
         const m = motionOf(motion)!;
         const start = snap(act.start ?? busyUntil.get(a.id) ?? 0);
+        if (riding.has(a.id) && !(motionOf(entry.motion)?.needs === 'rider' && entry.props.includes(riding.get(a.id)!.vehicle))) dismount(a, start);
         // Held positions (sitting, lying down) stay until something else happens, unless a length was asked for.
         const stays = !!m.stays && !act.seconds && !act.times;
         const seconds = act.times ? clamp(act.times, 1, 20) * m.beat : act.seconds || entry.seconds;
@@ -154,6 +213,8 @@ export function applyActions(source: Project, at: { index: number; selected?: st
           if (to !== undefined) setKey(a, end, { x: to });
         } else setKey(a, end, { pose: 'stand', ...(face ? { face: before.face } : {}), ...(to !== undefined ? { x: to } : {}) });
         busyUntil.set(a.id, end);
+        // The action brings its things: "riding motorcycle" brings a motorcycle that moves with the rider.
+        if (a.kind === 'person' && motion === entry.motion) bring(a, entry.props, motionOf(entry.motion)?.needs === 'rider', start, end, to, from);
         const instead = motion !== entry.motion ? ` (as ${motion.replace(/_/g, ' ')})` : '';
         // "Potato rolling" played by a tomato reads as plain rolling.
         const label = entry.species && entry.species !== a.look?.species ? entry.motion.replace(/_/g, ' ') : entry.name.toLowerCase();
@@ -195,6 +256,9 @@ export function applyActions(source: Project, at: { index: number; selected?: st
           const x = xOf(person, start), y = sample(person, start).y - (430 * sample(person, start).scale * bodyScale(person.look)[1]) - 140;
           const bubble = place({ kind: 'graphic', graphic: 'speech', name: 'speech', text: act.text }, clamp(x, w * 0.3, w * 0.7), Math.max(120, y), Math.min(1, w / 720) * 0.9, x > w / 2);
           bubble.from = start; bubble.to = end;
+          // Captions off: the line is still spoken, but its bubble is hidden (it can be shown again in the editor).
+          if (act.bubble === false) bubble.hidden = true;
+          dismount(person, start);
           setKey(person, start, { pose: 'talk' });
           setKey(person, end, { pose: 'stand' });
           busyUntil.set(person.id, end);
@@ -202,6 +266,7 @@ export function applyActions(source: Project, at: { index: number; selected?: st
         } else {
           const caption = place({ kind: 'graphic', graphic: 'caption', name: 'caption', text: act.text }, w / 2, h * 0.84, Math.min(1, w / 720));
           caption.from = start; caption.to = end;
+          if (act.bubble === false) caption.hidden = true;
         }
         out.speech.push({ sceneId: scene.id, actorId: person?.id ?? '', text: act.text!, start });
         out.summary.push(`${person?.name ?? 'Narrator'} says “${act.text}”`);

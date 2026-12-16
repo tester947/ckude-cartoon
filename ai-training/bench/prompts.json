@@ -31,6 +31,7 @@
 {"id":"bench_edit_30","task":"edit","prompt":"The king laughs loudly","expect":[{"do":"animate","pose":"laugh"}]},
 {"id":"bench_story_01","task":"story","prompt":"Create a 2-minute funny cartoon about a tomato and brinjal becoming friends"},
 {"id":"bench_story_02","task":"story","prompt":"Make a 1-minute cartoon about a rabbit going to school"},
+{"id":"bench_story_11","task":"story","prompt":"Ravi drives a bike to school"},
 {"id":"bench_story_03","task":"story","prompt":"Create a story where a lion and a mouse become friends in the forest"},
 {"id":"bench_story_04","task":"story","prompt":"Make a funny video about a monkey stealing bananas"},
 {"id":"bench_story_05","task":"story","prompt":"Create a 30 second cartoon about a robot learning to dance"},
