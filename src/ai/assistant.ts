@@ -57,7 +57,7 @@ export function assistant(host: Host) {
     remember('ai-request', request);
     busy.working = true; go.disabled = true;
     try {
-      const made = story.checked
+      const made = story.checked || looksLikeStory(request)
         ? await brain.story(request, host.project(), host.index(), (m) => say(m))
         : await brain.edit(request, host.project(), host.index(), (m) => say(m));
       if (!open()) return;

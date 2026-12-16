@@ -8,7 +8,7 @@ import { BACKGROUNDS } from '../draw.ts';
 import { FACES, POSES } from '../model.ts';
 import { SOUNDS } from '../sounds.ts';
 import type { Character } from '../characters.ts';
-import { PLACES, validate, type Action } from './actions.ts';
+import { PLACES, STORY_STEPS, validate, type Action } from './actions.ts';
 import { findCharacter } from './words.ts';
 import { mentioned } from './rules.ts';
 import { cleanName } from './invent.ts';
@@ -35,7 +35,8 @@ export function askedLength(request: string): number | undefined {
 
 /** Should this request make a whole cartoon rather than change the current scene? */
 export const looksLikeStory = (request: string) =>
-  /\b(create|make|write|generate|tell)\b/i.test(request) && /\b(story|cartoon|video|animation|film|movie|episode)\b/i.test(request);
+  (/\b(create|make|write|generate|tell)\b/i.test(request) && /\b(story|cartoon|video|animation|film|movie|episode)\b/i.test(request))
+  || /\b(story|cartoon|film|movie|episode)\s+(about|where|of|in which)\b/i.test(request);
 
 /** The first {...} in an answer, even inside code fences or after some words. */
 function readObject(reply: string): { value?: any; error?: string } {
@@ -131,7 +132,7 @@ export function compileStory(plan: Plan, scenes: SceneBeats[], reuseFirst: boole
     if (s.camera) out.push({ do: 'camera', zoom: s.camera.zoom, start: Math.min(2, t), ...(s.camera.target ? { target: s.camera.target } : {}) });
     if (s.pan) out.push({ do: 'pan', to: s.pan, start: 0, seconds: Math.min(4, p.seconds) });
   });
-  const { actions, errors } = validate(out);
+  const { actions, errors } = validate(out, STORY_STEPS);
   if (errors.length) throw new Error(errors.join(' '));
   return actions;
 }

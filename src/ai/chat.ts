@@ -115,7 +115,8 @@ export function chatStudio(opts: { project?: Project; back: () => void }) {
     const request = input.value.trim();
     if (!request || busy.working) return;
     stopPlaying?.();
-    const asStory = whole.checked;
+    // Story requests go to the story planner even if the box was not ticked.
+    const asStory = whole.checked || looksLikeStory(request);
     input.value = ''; autoWhole();
     bubble('me', request); remember('me', request);
     const status = h('p', { className: 'working' }, 'Thinking…');
