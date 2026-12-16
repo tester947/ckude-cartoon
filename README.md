@@ -58,6 +58,7 @@ After a download finishes, open the helper again if it was closed, so the file c
 - **Characters:** people of different ages, jobs and dress; animals; birds; insects; fruits; vegetables; fantasy characters. Search works in English and, for most, Telugu.
 - **Things:** grouped as Home, Kitchen, Tech, Vehicles, School & work and Nature & places.
 - **Actions:** people and creatures also clap, eat, sleep, fly, swim, fall, spin, shake and bounce. Things can be switched on or opened, spun, shaken and bounced. Wheels turn as a vehicle moves.
+- **Action library:** 1,000 named actions (ACT_001 to ACT_1000, in 20 categories) played by 255 code-drawn motions. A character that can't do an action plays the nearest one it can: a tomato asked to cycle rolls, a parrot asked to type pecks, a car asked to dance shakes. The AI helper uses the library, and plain requests such as `Ravi brushes his teeth` work without a model. See [docs/ACTION_LIBRARY.md](docs/ACTION_LIBRARY.md).
 
 Not built yet: character-to-object interactions (sitting on a chair, riding, holding), drawn movement paths, favourites for things, and separate animations for each animal such as a trunk spraying water.
 

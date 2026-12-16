@@ -54,7 +54,8 @@ test('a bad step changes nothing', () => {
 
 test('unknown actions and values are rejected', () => {
   assert.equal(validate([{ do: 'format_phone' }]).errors.length, 1);
-  assert.equal(validate([{ do: 'animate', target: 'a', pose: 'moonwalk' }]).errors.length, 1);
+  assert.equal(validate([{ do: 'animate', target: 'a', pose: 'xyzzy' }]).errors.length, 1);
+  assert.equal(validate([{ do: 'act', target: 'a', action: 'quantum knitting backwards' }]).errors.length, 1);
   assert.equal(validate({ do: 'play' }).errors.length, 1);
   assert.equal(validate([{ do: '__proto__' }]).errors.length, 1);
 });

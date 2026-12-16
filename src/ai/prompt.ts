@@ -4,6 +4,7 @@ import { mentioned } from './rules.ts';
 import { FACES, POSES, THING_POSES, TRANSITIONS, type Project } from '../model.ts';
 import { SOUNDS } from '../sounds.ts';
 import { EDITS, closest, shown } from './examples.ts';
+import { suggestActions } from '../library/actions.ts';
 import { LAYER_OPS, LOOK_PARTS, PLACES, STICKERS, TEXTS, validate, type Action } from './actions.ts';
 
 const COMMON = ['Arjun', 'Anu', 'Ravi', 'Meena', 'Dada', 'Dadi', 'King', 'Princess', 'Mimi Cat', 'Bruno Dog', 'Bunny', 'Lion', 'Elephant', 'Monkey', 'Parrot'];
@@ -18,13 +19,15 @@ export function systemPrompt(characters: string[], request = '', small = false):
   const people = [...new Set([...asked.characters, ...COMMON.filter((n) => characters.includes(n))])].slice(0, small ? 16 : 30);
   const props = [...new Set([...asked.props, ...COMMON_PROPS])].filter((k) => PROPS.includes(k)).slice(0, small ? 14 : 24);
   const examples = closest(request, EDITS, small ? 1 : 3).map(shown).join('\n');
+  // The library has 1,000 actions; only the ones closest to the request are listed.
+  const library = suggestActions(request, small ? 6 : 12).map((a) => a.key);
   return `You control a cartoon editor. The user writes in English.
 Reply with ONLY a JSON array of actions. No other words. Field "do" names the action.
 add_character {name, at?}
 add_prop {prop, at?}
 move {target, to, start?, seconds?}
 animate {target, pose, start?, seconds?, times?}
-set_face {target, face, start?}
+${library.length ? 'act {target, action, to?, seconds?, times?}   (an action from the library list)\n' : ''}set_face {target, face, start?}
 say {target?, text, start?}   (speech bubble and voice, in English)
 ${small ? '' : 'text {kind, text}\n'}set_background {background}
 new_scene {background?, seconds?, transition?}
@@ -37,7 +40,7 @@ prop: ${props.join(', ')}
 background: ${BACKGROUNDS.join(', ')}
 pose: ${POSES.join(', ')} (things can only: ${THING_POSES.join(', ')})
 face: ${FACES.join(', ')}
-at/to: ${PLACES.join(', ')}
+${library.length ? `action: ${library.join(', ')} (or any everyday action in a few words)\n` : ''}at/to: ${PLACES.join(', ')}
 ${small ? '' : `text kind: ${TEXTS.join(', ')}; sticker kind: ${STICKERS.join(', ')}; transition: ${TRANSITIONS.join(', ')}; op: ${LAYER_OPS.join(', ')}; part: ${LOOK_PARTS.join(', ')}\n`}sound name: ${Object.keys(SOUNDS).join(', ')}
 Add a character before using it. "target" is a character's name. For a story, use new_scene between parts.
 Example${small ? '' : 's'}:
