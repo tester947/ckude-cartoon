@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test tests/*.test.ts",
+    "ai:check": "node ai-training/scripts/check.ts"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

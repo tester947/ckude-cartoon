@@ -22,6 +22,7 @@ import { characterEditor, gallery, portrait } from './studio.ts';
 import { armShift } from './species.ts';
 import { GROUPS, SKY, findThings, thingName } from './props.ts';
 import { assistant } from './ai/assistant.ts';
+import { chatStudio } from './ai/chat.ts';
 import { unloadModel } from './ai/engine.ts';
 import { button, chips, h, more, onBack, orient, pickFile, root, row, tile, unfold } from './ui.ts';
 
@@ -29,7 +30,8 @@ import { button, chips, h, more, onBack, orient, pickFile, root, row, tile, unfo
 const SECTIONS = [['add', '➕', 'Add'], ['edit', '✏️', 'Edit'], ['face', '🙂', 'Face'], ['sound', '🎵', 'Sound'], ['camera', '🎥', 'Camera'], ['scene', '🎬', 'Scene']] as const;
 type Section = (typeof SECTIONS)[number][0];
 
-export function editor(start: Project, exit: () => void) {
+/** `exportNow` opens the export choices as soon as the editor is ready. */
+export function editor(start: Project, exit: () => void, opts: { exportNow?: boolean } = {}) {
   banner(null);
   let project = start;
   let index = 0;
@@ -379,6 +381,7 @@ export function editor(start: Project, exit: () => void) {
     stop();
     assistant({
       project: () => project, index: () => index, selected: () => selected,
+      chat: () => toChat(),
       commit: async (outcome) => {
         if (closed) return;
         stop();
@@ -728,6 +731,14 @@ export function editor(start: Project, exit: () => void) {
     await saving; exit();
   }
   const release = onBack(leave);
+  /** Leaves for the full-screen chat about this video; coming back returns here. */
+  async function toChat() {
+    if (recording || busy) return;
+    stop(); stopListening(); closed = true; release();
+    document.removeEventListener('visibilitychange', onHide);
+    await saving;
+    chatStudio({ project, back: () => editor(project, exit) });
+  }
 
   // Wide videos are edited sideways, shorts and square videos upright.
   const wide = project.format === '16:9';
@@ -745,6 +756,7 @@ export function editor(start: Project, exit: () => void) {
       scenes, panel, tabs),
     ...(wide ? [h('div', { className: 'rotate' }, h('span', {}, '📱↻'), h('p', {}, 'Turn your phone sideways to edit this landscape video.'), button('Back', leave))] : [])));
   refresh();
+  if (opts.exportNow) startExport();
   prepare(project).then(() => { if (!closed) refresh(); });
 }
 

@@ -34,6 +34,7 @@ export const VERBS = {
   set_duration: [{ seconds: 'seconds' }, {}],
   transition: [{ kind: TRANSITIONS }, {}],
   camera: [{ zoom: 'number' }, { target: 'text', start: 'seconds' }],
+  pan: [{ to: PLACES }, { start: 'seconds', seconds: 'seconds', zoom: 'number' }],
   shake: [{ on: 'flag' }, {}],
   sound: [{ name: Object.keys(SOUNDS) }, { start: 'seconds' }],
   layer: [{ target: 'text', op: LAYER_OPS }, {}],

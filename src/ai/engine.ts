@@ -10,7 +10,7 @@ interface LocalAi {
   cancel(): Promise<void>;
   remove(o: { id: string }): Promise<void>;
   importModel(): Promise<void>;
-  generate(o: { id: string; system: string; prompt: string }): Promise<{ text: string }>;
+  generate(o: { id: string; system: string; prompt: string; maxTokens: number }): Promise<{ text: string }>;
   unload(): Promise<void>;
   speak(o: { text: string; lang: string }): Promise<{ data: string }>;
 }

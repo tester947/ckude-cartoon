@@ -5,6 +5,7 @@ import { deleteProject, listProjects, saveProject } from './store.ts';
 import { LIBRARY, myCharacters } from './characters.ts';
 import { characterEditor, gallery, portrait } from './studio.ts';
 import { editor } from './editor.ts';
+import { chatStudio } from './ai/chat.ts';
 import { avatar, settings } from './settings.ts';
 import { loadProfile } from './profile.ts';
 import { banner } from './ads.ts';
@@ -28,6 +29,7 @@ export async function home() {
     const options = () => {
       const act = (fn: () => Promise<unknown>) => async () => { close(); await fn(); home(); };
       const close = sheet(p.name,
+        button('💬 Continue in AI chat', () => { close(); chatStudio({ project: p, back: home }); }, 'big'),
         button('✍️ Rename', act(async () => { const name = prompt('New name', p.name)?.trim(); if (name) await saveProject({ ...p, name: name.slice(0, 40) }); }), 'big'),
         button('📄 Copy', act(() => saveProject({ ...structuredClone(p), id: uid(), name: `${p.name} copy` })), 'big'),
         button('🗑️ Delete', act(async () => { if (confirm(`Delete "${p.name}"?`)) await deleteProject(p); }), 'big danger'));
@@ -46,6 +48,7 @@ export async function home() {
   root.replaceChildren(h('div', { className: 'home' },
     h('div', { className: 'title' }, h('h1', { className: 'grow' }, '🎬 ToonMaker AI'), button('⚙️', () => settings(home), 'icon', 'Settings'),
       h('button', { type: 'button', className: 'icon me', ariaLabel: 'My profile', onclick: () => settings(home) }, avatar(loadProfile()))),
+    button('💬 Make a video by chatting with AI', () => chatStudio({ back: home }), 'big chatstart', 'Make a video by chatting with AI'),
     h('h3', {}, 'Make a new video'),
     h('div', { className: 'tiles' }, ...(Object.keys(FORMATS) as Format[]).map((f) => tile(SHAPES[f][0], SHAPES[f][1], () => wizard(f, projects.length + 1)))),
     button('🧑‍🎨 Characters: choose, change or create', () => gallery(undefined, home), 'primary big', 'Characters: choose, change or create'),

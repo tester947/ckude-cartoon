@@ -34,6 +34,7 @@ class LocalAiPlugin : Plugin() {
     private val files = Executors.newSingleThreadExecutor() // copying and checking large files
     private var engine: Engine? = null
     private var loaded: String? = null
+    private var loadedTokens = 0
     private var tts: TextToSpeech? = null
 
     @Volatile private var checking = false
@@ -190,8 +191,9 @@ class LocalAiPlugin : Plugin() {
         }
     }
 
-    private fun open(path: String, backend: Backend) =
-        Engine(EngineConfig(modelPath = path, backend = backend, maxNumTokens = 2048, cacheDir = context.cacheDir.path)).also {
+    /** tokens: prompt and answer together. It must not be more than the model file was built for. */
+    private fun open(path: String, backend: Backend, tokens: Int) =
+        Engine(EngineConfig(modelPath = path, backend = backend, maxNumTokens = tokens, cacheDir = context.cacheDir.path)).also {
             try { it.initialize() } catch (e: Throwable) { it.close(); throw e }
         }
 
@@ -206,15 +208,17 @@ class LocalAiPlugin : Plugin() {
         val id = call.getString("id") ?: return call.reject("No model chosen")
         val system = call.getString("system") ?: ""
         val prompt = call.getString("prompt") ?: return call.reject("Nothing to ask")
+        val tokens = (call.getInt("maxTokens") ?: 2048).coerceIn(512, 8192)
         model.execute {
             try {
-                if (loaded != id) {
+                if (loaded != id || loadedTokens != tokens) {
                     close()
                     val file = modelFile(id)
                     if (!file.exists()) { call.reject("The model is not downloaded"); return@execute }
                     // The graphics chip is faster; phones that cannot use it fall back to the processor.
-                    engine = try { open(file.path, Backend.GPU()) } catch (e: Throwable) { open(file.path, Backend.CPU()) }
+                    engine = try { open(file.path, Backend.GPU(), tokens) } catch (e: Throwable) { open(file.path, Backend.CPU(), tokens) }
                     loaded = id
+                    loadedTokens = tokens
                 }
                 val config = ConversationConfig(
                     systemInstruction = Contents.of(system),

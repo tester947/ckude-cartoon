@@ -1,0 +1,17 @@
+name: Check AI examples
+# Fast check of the training examples against the app's own rules. Free on a public repository.
+on:
+  push:
+    paths: ['ai-training/**', 'src/ai/**', 'src/model.ts', 'src/draw.ts', 'src/sounds.ts', 'src/characters.ts']
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run ai:check
